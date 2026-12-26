@@ -7,6 +7,8 @@ interface TopHeaderProps {
   activeFlight: FlightCode;
   countdown: CountdownState;
   isRealtime: boolean;
+  isLiveSyncEnabled: boolean;
+  lastSyncedAt: number | null;
   onBackToFleet: () => void;
 }
 
@@ -15,9 +17,18 @@ export function TopHeader({
   activeFlight,
   countdown,
   isRealtime,
+  isLiveSyncEnabled,
+  lastSyncedAt,
   onBackToFleet,
 }: TopHeaderProps) {
   const flight = getFlightConfig(activeFlight);
+  const lastSyncedTitle = lastSyncedAt
+    ? `Last synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })}${isRealtime ? " • Realtime + 5s poll" : " • 5s auto-sync"}`
+    : "Auto-syncing every 5s";
 
   return (
     <header
@@ -126,6 +137,7 @@ export function TopHeader({
         {/* Center: Live Countdown Pill */}
         <div
           className="font-mono-tech"
+          title={isLiveSyncEnabled ? lastSyncedTitle : undefined}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -142,14 +154,16 @@ export function TopHeader({
             flexShrink: 0,
           }}
         >
-          {isRealtime && (
+          {(isRealtime || isLiveSyncEnabled) && (
             <span
-              title="Live Supabase Sync"
+              className="live-pulse-dot"
+              aria-hidden="true"
               style={{
-                width: 5,
-                height: 5,
+                width: 6,
+                height: 6,
                 borderRadius: "9999px",
                 background: "#10B981",
+                flexShrink: 0,
               }}
             />
           )}
@@ -185,6 +199,45 @@ export function TopHeader({
           <span>{CREATOR_HANDLE}</span>
         </a>
       </div>
+      {/* Compact LIVE • 5s Pulse Pill (zero collision with 390px header or cabin zone bar) */}
+      {isLiveSyncEnabled && (
+        <div
+          title={lastSyncedTitle}
+          className="font-mono-tech"
+          style={{
+            position: "absolute",
+            right: 4,
+            top: mode === "cabin" ? "calc(100% + 40px)" : "calc(100% + 5px)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            padding: "2px 7px",
+            borderRadius: 9999,
+            background: "rgba(255, 255, 255, 0.88)",
+            border: "1px solid rgba(16, 185, 129, 0.38)",
+            color: "#065F46",
+            fontSize: 8.5,
+            fontWeight: 700,
+            letterSpacing: "0.05em",
+            pointerEvents: "auto",
+            boxShadow: "0 2px 8px rgba(15, 23, 42, 0.08)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span
+            className="live-pulse-dot"
+            aria-hidden="true"
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: "9999px",
+              background: "#10B981",
+              flexShrink: 0,
+            }}
+          />
+          <span>LIVE • 5s</span>
+        </div>
+      )}
     </header>
   );
 }

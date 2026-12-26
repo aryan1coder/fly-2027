@@ -3,7 +3,7 @@ import {
   isCaptainSeat,
   normalizeSeatRow,
 } from "../data/seats";
-import type { SeatBooking } from "../types/flight";
+import type { FlightCode, FlightRecord, SeatBooking } from "../types/flight";
 
 const LOCAL_BOOKINGS_KEY = "ax2027_bookings_v4";
 const DEVICE_SEAT_KEY = "ax2027_my_booking_v4";
@@ -131,4 +131,23 @@ export function saveDeviceBooking(booking: SeatBooking): void {
   } catch {
     // Ignore quota errors
   }
+}
+
+/** Canonical snapshot fingerprint to skip redundant React/Three.js rebuilds during 5s polling. */
+export function getBookingsSignature(bookings: SeatBooking[]): string {
+  return bookings
+    .map((b) => {
+      const dests = Array.isArray(b.destinations) ? b.destinations.join(",") : b.destination;
+      const goals = Array.isArray(b.goals) ? b.goals.join(",") : "";
+      return `${b.flight_code}:${b.seat_code}:${b.id}:${b.handle}:${b.gender ?? b.avatar_gender}:${b.vibe}:${dests}:${goals}:${b.is_captain ? 1 : 0}`;
+    })
+    .sort()
+    .join("|");
+}
+
+export function getFlightsSignature(flights: Map<FlightCode, FlightRecord>): string {
+  return Array.from(flights.values())
+    .sort((a, b) => a.flight_code.localeCompare(b.flight_code))
+    .map((f) => `${f.flight_code}:${f.capacity}:${f.unlock_threshold}:${f.label}:${f.gate}`)
+    .join("|");
 }

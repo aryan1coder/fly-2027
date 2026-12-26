@@ -23,6 +23,8 @@ import {
 } from "./data/seats";
 import { getCountdownTo2027 } from "./lib/countdown";
 import {
+  getBookingsSignature,
+  getFlightsSignature,
   getOrCreateDeviceHash,
   loadDeviceBooking,
   loadLocalBookings,
@@ -94,8 +96,12 @@ export function App() {
   const [arrivalDismissed, setArrivalDismissed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRealtime, setIsRealtime] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [bookingNotice, setBookingNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+  const activeFlightRef = useRef<FlightCode>(activeFlight);
+  const inFlightSyncRef = useRef(false);
+  activeFlightRef.current = activeFlight;
 
   function showNotice(message: string) {
     setBookingNotice(message);
@@ -143,47 +149,101 @@ export function App() {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Hydrate flights & seats from Supabase first, then subscribe to postgres_changes
+  // Hydrate flights & seats from Supabase first, subscribe to postgres_changes,
+  // AND run a silent 5-second polling sync that pauses when the tab is hidden.
   useEffect(() => {
     if (!supabase || !isSupabaseConfigured) return;
     let active = true;
 
-    async function hydrateFromSupabase() {
-      const [flightsRes, seatsRes] = await Promise.all([
-        supabase!.from("flights").select("*"),
-        supabase!.from("seats").select("*").order("created_at", { ascending: true }),
-      ]);
+    async function syncFromSupabase(fullFleet = false) {
+      if (inFlightSyncRef.current) return;
+      if (!fullFleet && typeof document !== "undefined" && document.hidden) return;
+      inFlightSyncRef.current = true;
 
-      if (!active) return;
+      try {
+        const targetFlight = activeFlightRef.current;
+        const seatsQuery = fullFleet
+          ? supabase!.from("seats").select("*").order("created_at", { ascending: true })
+          : supabase!
+              .from("seats")
+              .select("*")
+              .eq("flight_code", targetFlight)
+              .order("created_at", { ascending: true });
 
-      if (!flightsRes.error && Array.isArray(flightsRes.data)) {
-        const nextMeta = new Map<FlightCode, FlightRecord>();
-        for (const row of flightsRes.data as FlightRecord[]) {
-          nextMeta.set(row.flight_code, row);
-        }
-        setFlightsMeta(nextMeta);
-      }
+        const [flightsRes, seatsRes] = await Promise.all([
+          supabase!.from("flights").select("*"),
+          seatsQuery,
+        ]);
 
-      if (!seatsRes.error && Array.isArray(seatsRes.data)) {
-        const remoteRows = seatsRes.data as Partial<SeatBooking>[];
-        const merged = mergeBookings(remoteRows, []);
-        setBookings(merged);
-        saveLocalBookings(merged);
-
-        // Sync device booking if this device_hash already claimed a seat remotely
-        const deviceHash = await getOrCreateDeviceHash();
         if (!active) return;
-        const remoteMine = merged.find(
-          (b) => !isCaptainSeat(b) && b.device_hash && b.device_hash === deviceHash
-        );
-        if (remoteMine) {
-          setMyBooking(remoteMine);
-          saveDeviceBooking(remoteMine);
+
+        if (!flightsRes.error && Array.isArray(flightsRes.data)) {
+          const nextMeta = new Map<FlightCode, FlightRecord>();
+          for (const row of flightsRes.data as FlightRecord[]) {
+            nextMeta.set(row.flight_code, row);
+          }
+          const nextSig = getFlightsSignature(nextMeta);
+          setFlightsMeta((prev) =>
+            getFlightsSignature(prev) === nextSig ? prev : nextMeta
+          );
         }
+
+        if (!seatsRes.error && Array.isArray(seatsRes.data)) {
+          const remoteRows = seatsRes.data as Partial<SeatBooking>[];
+          let didSyncDevice = false;
+
+          setBookings((prev) => {
+            const preservedOtherFlights = fullFleet
+              ? []
+              : prev.filter(
+                  (b) => !isCaptainSeat(b) && b.flight_code !== targetFlight
+                );
+            const merged = mergeBookings(remoteRows, preservedOtherFlights);
+            if (getBookingsSignature(prev) === getBookingsSignature(merged)) {
+              return prev;
+            }
+            saveLocalBookings(merged);
+            didSyncDevice = true;
+            return merged;
+          });
+
+          setLastSyncedAt(Date.now());
+
+          // Reconcile device booking on initial hydrate or whenever remote seats changed
+          if (fullFleet || didSyncDevice) {
+            const deviceHash = await getOrCreateDeviceHash();
+            if (!active) return;
+            const normalizedRemote = remoteRows
+              .map((r) => normalizeSeatRow(r))
+              .filter((b): b is SeatBooking => b !== null && !isCaptainSeat(b));
+            const remoteMine = normalizedRemote.find(
+              (b) => b.device_hash && b.device_hash === deviceHash
+            );
+            if (remoteMine) {
+              setMyBooking(remoteMine);
+              saveDeviceBooking(remoteMine);
+            }
+          }
+        }
+      } finally {
+        inFlightSyncRef.current = false;
       }
     }
 
-    hydrateFromSupabase();
+    void syncFromSupabase(true);
+
+    // Silent 5s polling fallback (pauses when tab is hidden, skips overlapping requests)
+    const pollInterval = window.setInterval(() => {
+      if (document.hidden) return;
+      void syncFromSupabase(false);
+    }, 5000);
+
+    function handleVisibilityChange() {
+      if (!document.hidden) {
+        void syncFromSupabase(true);
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     const channel = supabase
       .channel("ax2027-threejs-realtime")
@@ -196,9 +256,13 @@ export function App() {
             if (!incoming || isCaptainSeat(incoming)) return;
             setBookings((prev) => {
               const updated = mergeBookings([incoming], prev);
+              if (getBookingsSignature(prev) === getBookingsSignature(updated)) {
+                return prev;
+              }
               saveLocalBookings(updated);
               return updated;
             });
+            setLastSyncedAt(Date.now());
           } else if (payload.eventType === "DELETE" && payload.old) {
             const oldRow = payload.old as Partial<SeatBooking>;
             const seatCode = (oldRow.seat_code ?? "").trim().toUpperCase();
@@ -214,9 +278,13 @@ export function App() {
                   makeBookingKey(b.flight_code, b.seat_code) !== removedKey
               );
               const updated = ensureCaptainSeats(filtered);
+              if (getBookingsSignature(prev) === getBookingsSignature(updated)) {
+                return prev;
+              }
               saveLocalBookings(updated);
               return updated;
             });
+            setLastSyncedAt(Date.now());
           }
         }
       )
@@ -226,6 +294,8 @@ export function App() {
 
     return () => {
       active = false;
+      window.clearInterval(pollInterval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       supabase!.removeChannel(channel);
     };
   }, []);
@@ -430,6 +500,8 @@ export function App() {
         activeFlight={activeFlight}
         countdown={countdown}
         isRealtime={isRealtime}
+        isLiveSyncEnabled={isSupabaseConfigured}
+        lastSyncedAt={lastSyncedAt}
         onBackToFleet={handleBackToFleet}
       />
 

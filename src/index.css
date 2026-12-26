@@ -308,6 +308,23 @@ input {
   will-change: transform, opacity;
 }
 
+/* GPU-only Live Sync Pulse Dot */
+@keyframes livePulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.48;
+  }
+}
+
+.live-pulse-dot {
+  animation: livePulseDot 1.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .window-clouds-track,
@@ -315,7 +332,8 @@ input {
   .jet-float-a,
   .jet-float-b,
   .swipe-hint-nudge,
-  .arrival-spark {
+  .arrival-spark,
+  .live-pulse-dot {
     animation: none !important;
   }
   .stage-view,
