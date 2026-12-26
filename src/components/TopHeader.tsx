@@ -30,6 +30,86 @@ export function TopHeader({
       })}${isRealtime ? " • Realtime + 5s poll" : " • 5s auto-sync"}`
     : "Auto-syncing every 5s";
 
+  if (mode === "cabin") {
+    return (
+      <header
+        style={{
+          position: "fixed",
+          top: "max(12px, env(safe-area-inset-top))",
+          left: 14,
+          right: 14,
+          zIndex: 50,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          pointerEvents: "none",
+        }}
+      >
+        <button
+          type="button"
+          onClick={onBackToFleet}
+          aria-label="Back to Fleet hangar"
+          className="glass-pill"
+          style={{
+            pointerEvents: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "8px 14px",
+            borderRadius: 9999,
+            border: "1px solid rgba(255, 255, 255, 0.92)",
+            background: "rgba(255, 255, 255, 0.88)",
+            color: "#0F172A",
+            fontSize: 12.5,
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 6px 18px rgba(15, 23, 42, 0.08)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <ArrowLeft size={14} strokeWidth={2.5} />
+          <span>Fleet</span>
+          <span
+            className="font-mono-tech"
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: flight.accent,
+            }}
+          >
+            {activeFlight.replace("AX-", "")}
+          </span>
+        </button>
+
+        <a
+          href={CREATOR_INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="glass-pill"
+          style={{
+            pointerEvents: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "8px 13px",
+            borderRadius: 9999,
+            textDecoration: "none",
+            background: "rgba(255, 255, 255, 0.88)",
+            border: "1px solid rgba(255, 255, 255, 0.92)",
+            color: "#0F172A",
+            fontSize: 11.5,
+            fontWeight: 700,
+            boxShadow: "0 6px 18px rgba(15, 23, 42, 0.08)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Plane size={12} color="#0284C7" strokeWidth={2.5} />
+          <span>{CREATOR_HANDLE}</span>
+        </a>
+      </header>
+    );
+  }
+
   return (
     <header
       style={{
@@ -54,55 +134,18 @@ export function TopHeader({
           gap: 8,
         }}
       >
-        {/* Left: Fleet Back Button (in cabin) OR AX-2027 Brand Emblem (in hangar) */}
-        {mode === "cabin" ? (
-          <button
-            type="button"
-            onClick={onBackToFleet}
-            aria-label="Back to Fleet hangar"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              padding: "6px 11px",
-              borderRadius: 9999,
-              border: "1px solid rgba(15, 23, 42, 0.12)",
-              background: "#FFFFFF",
-              color: "#0F172A",
-              fontSize: 11.5,
-              fontWeight: 700,
-              cursor: "pointer",
-              boxShadow: "0 2px 6px rgba(15, 23, 42, 0.06)",
-              flexShrink: 0,
-            }}
-          >
-            <ArrowLeft size={13} strokeWidth={2.5} />
-            <span>Fleet</span>
-            <span
-              className="font-mono-tech"
-              style={{
-                fontSize: 9.5,
-                fontWeight: 700,
-                color: flight.accent,
-                paddingLeft: 3,
-                borderLeft: "1px solid rgba(15,23,42,0.14)",
-              }}
-            >
-              {activeFlight.replace("AX-", "")}
-            </span>
-          </button>
-        ) : (
+        {/* Left: AX-2027 Brand Emblem (hangar mode) */}
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            paddingLeft: 4,
+            flexShrink: 0,
+          }}
+        >
           <div
             style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              paddingLeft: 4,
-              flexShrink: 0,
-            }}
-          >
-            <div
-              style={{
                 width: 30,
                 height: 30,
                 borderRadius: 9999,
@@ -132,7 +175,6 @@ export function TopHeader({
               FLIGHT 2027
             </span>
           </div>
-        )}
 
         {/* Center: Live Countdown Pill */}
         <div
@@ -207,7 +249,7 @@ export function TopHeader({
           style={{
             position: "absolute",
             right: 4,
-            top: mode === "cabin" ? "calc(100% + 40px)" : "calc(100% + 5px)",
+            top: "calc(100% + 5px)",
             display: "inline-flex",
             alignItems: "center",
             gap: 4,

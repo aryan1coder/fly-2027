@@ -299,3 +299,45 @@ export function createAvionicsTexture(): DynamicCockpitTexture {
     dispose: () => texture.dispose(),
   };
 }
+
+/** Soft sunlit cloud sky texture for rounded oval cabin side windows. */
+export function createSideWindowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 320;
+  const ctx = canvas.getContext("2d")!;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, "#7CC4FA");
+  sky.addColorStop(0.55, "#CBE9FE");
+  sky.addColorStop(1, "#F8FBFF");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const puffs = [
+    { x: 64, y: 205, rx: 95, ry: 46 },
+    { x: 184, y: 185, rx: 105, ry: 52 },
+    { x: 120, y: 255, rx: 130, ry: 58 },
+    { x: 52, y: 122, rx: 64, ry: 26 },
+  ];
+  for (const p of puffs) {
+    const cg = ctx.createRadialGradient(p.x, p.y - 8, 8, p.x, p.y, p.rx);
+    cg.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+    cg.addColorStop(0.58, "rgba(241, 248, 255, 0.7)");
+    cg.addColorStop(1, "rgba(241, 248, 255, 0)");
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(1, p.ry / p.rx);
+    ctx.beginPath();
+    ctx.arc(0, 0, p.rx, 0, Math.PI * 2);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}

@@ -4,6 +4,7 @@ import type { CabinSeat, FlightCode, SeatBooking } from "../types/flight";
 import { buildAvatarBust, type AnimatedAvatar } from "./buildAvatarBust";
 import {
   createAvionicsTexture,
+  createSideWindowTexture,
   createWindshieldTexture,
 } from "./cockpitDisplay";
 import type { SharedResources } from "./materialsAndGeos";
@@ -133,15 +134,43 @@ export function buildCabinInterior(
     group.add(cove);
   }
 
-  // Sculpted Overhead Luggage Bin Valences
-  const binGeo = new THREE.BoxGeometry(1.16, 0.44, corridorLength - 4.0);
+  // Sculpted Overhead Luggage Bin Valences + Warm Recessed Ceiling Panels
+  const binGeo = new THREE.BoxGeometry(1.18, 0.42, corridorLength - 4.0);
   extraGeos.push(binGeo);
-  for (const side of [-2.32, 2.32]) {
+  for (const side of [-2.3, 2.3]) {
     const bin = new THREE.Mesh(binGeo, res.mats.creamShell);
-    bin.position.set(side, 2.4, -0.1);
-    bin.rotation.z = side < 0 ? -0.32 : 0.32;
+    bin.position.set(side, 2.42, -0.1);
+    bin.rotation.z = side < 0 ? -0.3 : 0.3;
     group.add(bin);
   }
+
+  // Soft center ceiling light wash strip (matches clean vaulted reference cabin)
+  const centerCeilingGeo = new THREE.PlaneGeometry(1.5, corridorLength - 3.6);
+  centerCeilingGeo.rotateX(Math.PI / 2);
+  extraGeos.push(centerCeilingGeo);
+  const centerCeilingMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.55,
+  });
+  extraMats.push(centerCeilingMat);
+  const centerCeiling = new THREE.Mesh(centerCeilingGeo, centerCeilingMat);
+  centerCeiling.position.set(0, 2.92, -0.2);
+  group.add(centerCeiling);
+
+  // Subtle bulkhead wall wings framing the arched open cockpit doorway ahead
+  const bulkheadWingGeo = new THREE.BoxGeometry(2.05, 3.1, 0.18);
+  extraGeos.push(bulkheadWingGeo);
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(bulkheadWingGeo, res.mats.pearlInterior);
+    wing.position.set(side * 2.15, 1.5, -11.24);
+    group.add(wing);
+  }
+  const doorwayHeaderGeo = new THREE.BoxGeometry(2.4, 0.56, 0.18);
+  extraGeos.push(doorwayHeaderGeo);
+  const doorwayHeader = new THREE.Mesh(doorwayHeaderGeo, res.mats.pearlInterior);
+  doorwayHeader.position.set(0, 2.86, -11.24);
+  group.add(doorwayHeader);
 
   // Aft Pressure Bulkhead
   const aftWallGeo = new THREE.CircleGeometry(3.22, 24);
@@ -342,20 +371,27 @@ export function buildCabinInterior(
     booking: null,
   });
 
-  // 3. Recessed Glowing Oval Side Windows along BOTH wider walls (x = ±3.02)
+  // 3. Rounded Oval Side Windows with Soft Sunlit Cloud Texture (x = ±3.02)
+  const sideWindowTex = createSideWindowTexture();
+  const sideWindowGlassMat = new THREE.MeshBasicMaterial({
+    map: sideWindowTex,
+    toneMapped: false,
+  });
+  extraMats.push(sideWindowGlassMat);
+
   for (let row = 1; row <= CABIN_ROWS; row++) {
     const z = getRowWorldZ(row);
     for (const side of [-1, 1]) {
-      const wFrame = new THREE.Mesh(res.geos.windowFrame, res.mats.silverTrim);
-      wFrame.position.set(side * 3.06, 1.42, z);
+      const wFrame = new THREE.Mesh(res.geos.windowFrame, res.mats.creamShell);
+      wFrame.position.set(side * 3.05, 1.44, z);
       wFrame.rotation.y = Math.PI / 2;
-      wFrame.scale.set(0.98, 1.05, 0.24);
+      wFrame.scale.set(1.02, 1.1, 0.28);
       group.add(wFrame);
 
-      const wGlass = new THREE.Mesh(res.geos.windowGlass, res.mats.windowSky);
-      wGlass.position.set(side * 3.0, 1.42, z);
+      const wGlass = new THREE.Mesh(res.geos.windowGlass, sideWindowGlassMat);
+      wGlass.position.set(side * 2.98, 1.44, z);
       wGlass.rotation.y = Math.PI / 2;
-      wGlass.scale.set(0.88, 0.96, 0.22);
+      wGlass.scale.set(0.9, 1.0, 0.24);
       group.add(wGlass);
     }
   }
@@ -534,6 +570,7 @@ export function buildCabinInterior(
       windshieldTex.dispose();
       avionicsTex.dispose();
       sparkCircleTex.dispose();
+      sideWindowTex.dispose();
       extraGeos.forEach((g) => g.dispose());
       extraMats.forEach((m) => m.dispose());
     },

@@ -7,6 +7,7 @@ import {
   PassengerCardModal,
   PilotCardModal,
 } from "./components/PassengerInspectorModal";
+import { RotatePhoneOverlay } from "./components/RotatePhoneOverlay";
 import { ThreeFlightScene } from "./components/ThreeFlightScene";
 import { TopHeader } from "./components/TopHeader";
 import {
@@ -301,6 +302,16 @@ export function App() {
   }, []);
 
   function handleEnterPlane(code: FlightCode) {
+    // Auto-fullscreen (safely guarded for iOS Safari / unsupported browsers)
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && typeof el.requestFullscreen === "function") {
+        void el.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen denial
+    }
+
     setActiveFlight(code);
     setInspectedBooking(null);
     setShowPilotCard(false);
@@ -310,6 +321,15 @@ export function App() {
   }
 
   function handleBackToFleet() {
+    // Exit fullscreen smoothly when returning to Hangar
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        void document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen exit errors
+    }
+
     setSheetOpen(false);
     setInspectedBooking(null);
     setShowPilotCard(false);
@@ -546,6 +566,9 @@ export function App() {
           onConfirmBooking={handleConfirmBooking}
         />
       )}
+
+      {/* Mobile Portrait Rotate Hint inside Cabin */}
+      <RotatePhoneOverlay active={mode === "cabin" && !isModalOpen} />
 
       {/* Permanent Sticky Bottom Footer */}
       <FooterMark />

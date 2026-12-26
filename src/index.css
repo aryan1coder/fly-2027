@@ -325,6 +325,24 @@ input {
   will-change: transform, opacity;
 }
 
+/* GPU-only Phone Rotate Hint */
+@keyframes phoneRotateHint {
+  0%, 25% {
+    transform: rotate(0deg);
+  }
+  55%, 80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.phone-rotate-hint {
+  animation: phoneRotateHint 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .window-clouds-track,
@@ -333,7 +351,8 @@ input {
   .jet-float-b,
   .swipe-hint-nudge,
   .arrival-spark,
-  .live-pulse-dot {
+  .live-pulse-dot,
+  .phone-rotate-hint {
     animation: none !important;
   }
   .stage-view,

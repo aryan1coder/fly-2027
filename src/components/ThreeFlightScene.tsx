@@ -12,7 +12,6 @@ import type { CabinSeat, FlightCode, SeatBooking } from "../types/flight";
 import {
   buildCabinInterior,
   getRowWorldZ,
-  getZoneLabelForZ,
   type BuiltCabin,
 } from "../three/buildCabinInterior";
 import { buildJetModel } from "../three/buildJetModel";
@@ -119,10 +118,8 @@ export function ThreeFlightScene({
 
   const [webglLost, setWebglLost] = useState(false);
   const [cabinVersion, setCabinVersion] = useState(0);
-  const [zoneIndicator, setZoneIndicator] = useState("FIRST CLASS • ROWS 1–2");
   const [fullToast, setFullToast] = useState<string | null>(null);
   const fullToastTimerRef = useRef<number | null>(null);
-  const lastZoneRef = useRef("FIRST CLASS • ROWS 1–2");
 
   function handleJetClick(code: FlightCode) {
     const count = countPassengerSeats(bookings, code);
@@ -165,8 +162,8 @@ export function ThreeFlightScene({
       corridorRef.current.targetZ = -4.2;
       corridorRef.current.yaw = 0;
       corridorRef.current.targetYaw = 0;
-      corridorRef.current.pitch = -0.08;
-      corridorRef.current.targetPitch = -0.08;
+      corridorRef.current.pitch = -0.05;
+      corridorRef.current.targetPitch = -0.05;
     }
   }, [mode, activeFlight]);
 
@@ -234,7 +231,7 @@ export function ThreeFlightScene({
     renderer.setPixelRatio(dpr);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = false;
     container.appendChild(renderer.domElement);
 
@@ -247,7 +244,7 @@ export function ThreeFlightScene({
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0xdcebff, 0.024);
+    scene.fog = new THREE.FogExp2(0xf4f2ee, 0.017);
 
     // Baked studio RoomEnvironment reflections (zero external HDR network cost!)
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -267,16 +264,16 @@ export function ThreeFlightScene({
     camera.rotation.order = "YXZ";
     renderer.domElement.style.touchAction = "none";
 
-    // Soft daylight sky lighting + warm sun key + cool rim
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xc8dcf2, 1.2);
+    // Soft daylight sky lighting + warm sun key + cool rim (matches sunlit luxury cabin)
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xeee5d5, 1.48);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff5e0, 1.65);
-    sun.position.set(-8, 14, 12);
+    const sun = new THREE.DirectionalLight(0xfff7e6, 1.38);
+    sun.position.set(2, 14, 10);
     scene.add(sun);
 
-    const rim = new THREE.DirectionalLight(0xbae6fd, 0.85);
-    rim.position.set(10, 6, -12);
+    const rim = new THREE.DirectionalLight(0xdbeafe, 0.85);
+    rim.position.set(-8, 6, -12);
     scene.add(rim);
 
     const res = createSharedResources();
@@ -662,8 +659,8 @@ export function ThreeFlightScene({
         corridorRef.current.yaw += (corridorRef.current.targetYaw - corridorRef.current.yaw) * alpha;
         corridorRef.current.pitch += (corridorRef.current.targetPitch - corridorRef.current.pitch) * alpha;
 
-        // Slightly elevated eye height (y = 1.65) so Left A/B, Right C/D & CAPT/00 show cleanly together
-        camera.position.set(corridorRef.current.x, 1.65, corridorRef.current.z);
+        // Symmetrical eye height looking straight down the sunlit aisle
+        camera.position.set(corridorRef.current.x, 1.48, corridorRef.current.z);
         camera.rotation.set(corridorRef.current.pitch, corridorRef.current.yaw, 0, "YXZ");
         camera.getWorldDirection(camForward);
 
@@ -681,12 +678,6 @@ export function ThreeFlightScene({
               pod.scale.set(1 + (1 - s) * 0.35, s, 1 + (1 - s) * 0.35);
             }
           }
-        }
-
-        const nextZone = getZoneLabelForZ(corridorRef.current.z);
-        if (nextZone !== lastZoneRef.current) {
-          lastZoneRef.current = nextZone;
-          setZoneIndicator(nextZone);
         }
 
         // Update panoramic cockpit windshield, curved glass avionics & arrival sparks
@@ -1177,77 +1168,20 @@ export function ThreeFlightScene({
           </div>
         </>
       ) : (
-        <>
-          <div
-            className="glass-pill"
-            style={{
-              position: "fixed",
-              top: "max(60px, calc(env(safe-area-inset-top) + 56px))",
-              left: "50%",
-              transform: "translateX(-50%)",
-              zIndex: 35,
-              borderRadius: 9999,
-              padding: "3px 4px",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 3,
-              whiteSpace: "nowrap",
+        <div
+          style={{
+            position: "fixed",
+            bottom: "max(48px, calc(env(safe-area-inset-bottom) + 42px))",
+            left: 16,
+            zIndex: 38,
+          }}
+        >
+          <VirtualJoystick
+            onMove={(dx, dy) => {
+              joyVecRef.current = { x: dx, y: dy };
             }}
-          >
-            <span
-              className="font-mono-tech"
-              style={{
-                padding: "3px 9px",
-                fontSize: 9,
-                fontWeight: 700,
-                color: "#0284C7",
-                borderRight: "1px solid rgba(15,23,42,0.12)",
-              }}
-            >
-              {zoneIndicator}
-            </span>
-            {[
-              { label: "Capt", target: "pilot" as const },
-              { label: "First", target: 1 },
-              { label: "Exit", target: 6 },
-              { label: "Tail", target: 12 },
-            ].map((z) => (
-              <button
-                key={z.label}
-                type="button"
-                onClick={() => jumpToZone(z.target)}
-                className="font-mono-tech"
-                style={{
-                  border: "none",
-                  borderRadius: 9999,
-                  padding: "3px 7px",
-                  fontSize: 9.5,
-                  fontWeight: 700,
-                  color: z.label === "Capt" ? "#92400E" : "#0F172A",
-                  background: "transparent",
-                  cursor: "pointer",
-                }}
-              >
-                {z.label}
-              </button>
-            ))}
-          </div>
-
-          <div
-            style={{
-              position: "fixed",
-              bottom: "max(48px, calc(env(safe-area-inset-bottom) + 42px))",
-              left: 16,
-              zIndex: 38,
-            }}
-          >
-            <VirtualJoystick
-              onMove={(dx, dy) => {
-                joyVecRef.current = { x: dx, y: dy };
-              }}
-            />
-          </div>
-        </>
+          />
+        </div>
       )}
     </div>
   );

@@ -144,18 +144,18 @@ export function createSharedResources(): SharedResources {
       metalness: 0.72,
     }),
     champagneLeather: new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      roughness: 0.44,
-      metalness: 0.04,
+      color: 0xf4ce7a,
+      roughness: 0.42,
+      metalness: 0.06,
     }),
     creamShell: new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.32,
-      metalness: 0.08,
+      color: 0xfaf9f6,
+      roughness: 0.36,
+      metalness: 0.06,
     }),
     economyUpholstery: new THREE.MeshStandardMaterial({
-      color: 0xcfe2f5,
-      roughness: 0.62,
+      color: 0xdbeafe,
+      roughness: 0.56,
       metalness: 0.04,
     }),
     slateUpholstery: new THREE.MeshStandardMaterial({
@@ -190,20 +190,20 @@ export function createSharedResources(): SharedResources {
       side: THREE.DoubleSide,
     }),
     carpetAisle: new THREE.MeshStandardMaterial({
-      color: 0xe2ebf5,
+      color: 0xf6f1e6,
+      roughness: 0.9,
+      metalness: 0.01,
+    }),
+    carpetFirst: new THREE.MeshStandardMaterial({
+      color: 0xf5ecd9,
       roughness: 0.88,
       metalness: 0.02,
     }),
-    carpetFirst: new THREE.MeshStandardMaterial({
-      color: 0xfde68a,
-      roughness: 0.82,
-      metalness: 0.04,
-    }),
     windowSky: new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
+      color: 0xbae6fd,
     }),
     ledWarm: new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
+      color: 0xfff8dc,
     }),
     ledCool: new THREE.MeshBasicMaterial({
       color: 0x7dd3fc,
