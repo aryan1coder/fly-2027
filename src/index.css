@@ -395,6 +395,29 @@ input {
   will-change: transform;
 }
 
+/* GPU-only Party Popper Celebration Burst */
+@keyframes partyPopperFall {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75) rotate(0deg);
+    opacity: 1;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--pp-dx, 40px), var(--pp-dy, 480px), 0)
+      scale(0.95) rotate(var(--pp-rot, 360deg));
+    opacity: 0;
+  }
+}
+
+.party-popper-piece {
+  animation-name: partyPopperFall;
+  animation-timing-function: cubic-bezier(0.18, 0.72, 0.34, 1);
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .window-clouds-track,
@@ -406,7 +429,8 @@ input {
   .live-pulse-dot,
   .phone-rotate-hint,
   .fleet-cta-pill,
-  .fleet-cta-pill::after {
+  .fleet-cta-pill::after,
+  .party-popper-piece {
     animation: none !important;
   }
   .fleet-card-tap,

@@ -139,6 +139,25 @@ export function BoardingPassModal({
   const [downloadedOnce, setDownloadedOnce] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [isCompactLandscape, setIsCompactLandscape] = useState(() =>
+    typeof window !== "undefined"
+      ? window.innerWidth > window.innerHeight && window.innerHeight < 560
+      : false
+  );
+
+  useEffect(() => {
+    const checkOrient = () => {
+      setIsCompactLandscape(
+        window.innerWidth > window.innerHeight && window.innerHeight < 560
+      );
+    };
+    window.addEventListener("resize", checkOrient);
+    window.addEventListener("orientationchange", checkOrient);
+    return () => {
+      window.removeEventListener("resize", checkOrient);
+      window.removeEventListener("orientationchange", checkOrient);
+    };
+  }, []);
 
   const flight = getFlightConfig(booking.flight_code);
   const safeHandle = formatHandle(booking.handle);
@@ -688,7 +707,7 @@ export function BoardingPassModal({
             {/* 2027 Goals Pills */}
             {goals.length > 0 && (
               <div style={{ padding: "0 26px 18px", display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {goals.slice(0, 4).map((goal) => (
+                {goals.slice(0, 5).map((goal) => (
                   <span
                     key={goal}
                     style={{
@@ -893,6 +912,27 @@ export function BoardingPassModal({
       >
         Booked! Save your 9:16 pass &amp; attach the link sticker on IG Story.
       </div>
+
+      {/* Non-blocking pill if user's phone stays physically locked in landscape */}
+      {isCompactLandscape && (
+        <div
+          data-export-ignore="true"
+          style={{
+            width: "100%",
+            maxWidth: 366,
+            padding: "4px 10px",
+            borderRadius: 9999,
+            background: "rgba(15, 23, 42, 0.85)",
+            border: "1px solid rgba(253, 224, 71, 0.45)",
+            color: "#FEF08A",
+            fontSize: 10.5,
+            fontWeight: 700,
+            textAlign: "center",
+          }}
+        >
+          Tip: flip phone to portrait for 9:16 Story export
+        </div>
+      )}
 
       {/* Interactive Live Preview Stage (NOT captured by html-to-image) */}
       <div
@@ -1256,7 +1296,7 @@ export function BoardingPassModal({
 
                 {goals.length > 0 && (
                   <div style={{ padding: "0 15px 10px", display: "flex", flexWrap: "wrap", gap: 5 }}>
-                    {goals.slice(0, 4).map((goal) => (
+                    {goals.slice(0, 5).map((goal) => (
                       <span
                         key={goal}
                         style={{

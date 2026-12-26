@@ -179,8 +179,8 @@ begin
       raise exception 'Select up to 3 destinations.';
     end if;
 
-    if jsonb_typeof(new.goals) <> 'array' or jsonb_array_length(new.goals) > 4 then
-      raise exception 'Select up to 4 goals.';
+    if jsonb_typeof(new.goals) <> 'array' or jsonb_array_length(new.goals) > 5 then
+      raise exception 'Select up to 5 goals.';
     end if;
 
     -- Keep legacy avatar_gender & destination in sync for older clients

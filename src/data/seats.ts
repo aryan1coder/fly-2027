@@ -283,7 +283,7 @@ export function normalizeSeatRow(raw: Partial<SeatBooking>): SeatBooking | null 
     : [];
   const primaryDest = (destList[0] ?? raw.destination ?? "Tokyo").trim();
   const goalList = Array.isArray(raw.goals)
-    ? raw.goals.filter((g): g is string => typeof g === "string" && g.trim().length > 0).slice(0, 4)
+    ? raw.goals.filter((g): g is string => typeof g === "string" && g.trim().length > 0).slice(0, 5)
     : [];
 
   return {

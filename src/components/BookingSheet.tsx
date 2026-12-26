@@ -39,7 +39,7 @@ interface BookingSheetProps {
 }
 
 const MAX_DESTINATIONS = 3;
-const MAX_GOALS = 4;
+const MAX_GOALS = 5;
 const MAX_GOAL_LEN = 28;
 
 export function BookingSheet({
@@ -546,11 +546,13 @@ export function BookingSheet({
                   }}
                   onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
+                      e.stopPropagation();
                       addCustomDestination();
                     }
                   }}
+                  enterKeyHint="done"
                   placeholder="Custom stop (e.g. Bali, Swiss)"
                   maxLength={22}
                   style={{
@@ -673,11 +675,13 @@ export function BookingSheet({
                   }}
                   onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
+                      e.stopPropagation();
                       addCustomGoal();
                     }
                   }}
+                  enterKeyHint="done"
                   placeholder='Add custom goal (e.g. "Launch my SaaS", "Crack JEE")'
                   maxLength={MAX_GOAL_LEN}
                   style={{

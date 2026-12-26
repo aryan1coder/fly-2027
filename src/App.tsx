@@ -7,6 +7,7 @@ import {
   PassengerCardModal,
   PilotCardModal,
 } from "./components/PassengerInspectorModal";
+import { PartyPopperBurst } from "./components/PartyPopperBurst";
 import { RotatePhoneOverlay } from "./components/RotatePhoneOverlay";
 import { ThreeFlightScene } from "./components/ThreeFlightScene";
 import { TopHeader } from "./components/TopHeader";
@@ -94,6 +95,7 @@ export function App() {
   const [showPilotCard, setShowPilotCard] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [showBoardingPass, setShowBoardingPass] = useState(false);
+  const [showConfetti, setShowConfetti] = useState(false);
   const [arrivalDismissed, setArrivalDismissed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRealtime, setIsRealtime] = useState(false);
@@ -393,7 +395,7 @@ export function App() {
       avatar_gender: payload.avatar_gender,
       destination: primaryDest,
       destinations: payload.destinations.slice(0, 3),
-      goals: payload.goals.slice(0, 4),
+      goals: payload.goals.slice(0, 5),
       vibe: payload.vibe,
       is_captain: false,
       device_hash: deviceHash,
@@ -459,10 +461,13 @@ export function App() {
             saveLocalBookings(updated);
             return updated;
           });
+          await exitLandscapeForPass();
           setMyBooking(saved);
           saveDeviceBooking(saved);
           setSheetOpen(false);
           setShowBoardingPass(true);
+          setShowConfetti(true);
+          showNotice("Seat locked! Welcome aboard 2027.");
           return;
         }
       }
@@ -473,12 +478,31 @@ export function App() {
         saveLocalBookings(updated);
         return updated;
       });
+      await exitLandscapeForPass();
       setMyBooking(newBooking);
       saveDeviceBooking(newBooking);
       setSheetOpen(false);
       setShowBoardingPass(true);
+      setShowConfetti(true);
+      showNotice("Seat locked! Welcome aboard 2027.");
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function exitLandscapeForPass() {
+    try {
+      const orient = screen.orientation as unknown as { unlock?: () => void };
+      orient?.unlock?.();
+    } catch {
+      // Ignore unsupported orientation unlock (e.g. iOS Safari)
+    }
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        await document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen exit errors
     }
   }
 
@@ -534,7 +558,7 @@ export function App() {
             top: 64,
             left: "50%",
             transform: "translateX(-50%)",
-            zIndex: 95,
+            zIndex: 140,
             maxWidth: "calc(100vw - 24px)",
             padding: "8px 14px",
             borderRadius: 999,
@@ -590,6 +614,12 @@ export function App() {
           onClose={() => setInspectedBooking(null)}
         />
       )}
+
+      {/* Party Popper Burst on Seat Lock */}
+      <PartyPopperBurst
+        active={showConfetti}
+        onComplete={() => setShowConfetti(false)}
+      />
 
       {/* 9:16 Story Boarding Pass + PNG Export */}
       {showBoardingPass && myBooking && (
