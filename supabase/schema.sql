@@ -253,7 +253,7 @@ begin
   end if;
 end $$;
 
--- 8. Seed locked CAPT / 00 seats for every plane + initial sample passengers
+-- 8. Seed ONLY the locked CAPT / 00 seat for each plane (all 1A-12D seats start empty)
 insert into public.seats (
   flight_code, seat_code, name, handle, gender, avatar_gender,
   destination, destinations, goals, vibe, is_captain, device_hash
@@ -261,13 +261,5 @@ insert into public.seats (
 values
   ('AX-2027A', '00', 'Aryan Saxena', '@aryan.saxena05', 'CAPT', 'male', '2027', '["2027"]'::jsonb, '["Ship Flight 2027","Build Wild Things"]'::jsonb, 'Main Character', true, null),
   ('AX-2027B', '00', 'Aryan Saxena', '@aryan.saxena05', 'CAPT', 'male', '2027', '["2027"]'::jsonb, '["Ship Flight 2027","Build Wild Things"]'::jsonb, 'Main Character', true, null),
-  ('AX-2027C', '00', 'Aryan Saxena', '@aryan.saxena05', 'CAPT', 'male', '2027', '["2027"]'::jsonb, '["Ship Flight 2027","Build Wild Things"]'::jsonb, 'Main Character', true, null),
-  ('AX-2027A', '1A', 'Rohit Sharma', '@rohit_s', 'M', 'male', 'Tokyo', '["Tokyo","Goa"]'::jsonb, '["Ship SaaS","Read 12 Books"]'::jsonb, 'Locked In', false, null),
-  ('AX-2027A', '1B', 'Sneha Mishra', '@sneha.m', 'F', 'female', 'Paris', '["Paris","Peace"]'::jsonb, '["Travel Solo","Zero Burnout"]'::jsonb, 'Main Character', false, null),
-  ('AX-2027A', '3B', 'Tanya Verma', '@tanya_v', 'F', 'female', 'Peace', '["Peace"]'::jsonb, '["Zero Burnout","Read 12 Books"]'::jsonb, 'Peaceful', false, null),
-  ('AX-2027A', '3C', 'Ayush Kapoor', '@ayush.k', 'M', 'male', 'Goa', '["Goa","Dubai"]'::jsonb, '["Sub-12% BF","Build Wealth"]'::jsonb, 'Chaos', false, null),
-  ('AX-2027A', '6A', 'Kabir Mehta', '@kabir.m', 'M', 'male', 'Ladakh', '["Ladakh","Success"]'::jsonb, '["Run 10K","Travel Solo"]'::jsonb, 'Locked In', false, null),
-  ('AX-2027A', '7D', 'Ananya Roy', '@ananya.r', 'F', 'female', 'Dubai', '["Dubai"]'::jsonb, '["Build Wealth","Learn Guitar"]'::jsonb, 'Delulu', false, null),
-  ('AX-2027B', '1C', 'Aarav Patel', '@aarav.p', 'M', 'male', 'Dubai', '["Dubai","Tokyo"]'::jsonb, '["Ship SaaS","Build Wealth"]'::jsonb, 'Main Character', false, null),
-  ('AX-2027B', '2A', 'Diya Singh', '@diya.s', 'F', 'female', 'Paris', '["Paris","Peace"]'::jsonb, '["Travel Solo","Zero Burnout"]'::jsonb, 'Peaceful', false, null)
+  ('AX-2027C', '00', 'Aryan Saxena', '@aryan.saxena05', 'CAPT', 'male', '2027', '["2027"]'::jsonb, '["Ship Flight 2027","Build Wild Things"]'::jsonb, 'Main Character', true, null)
 on conflict (flight_code, seat_code) do nothing;

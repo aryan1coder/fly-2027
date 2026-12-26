@@ -10,7 +10,6 @@ import { ThreeFlightScene } from "./components/ThreeFlightScene";
 import { TopHeader } from "./components/TopHeader";
 import {
   CABIN_SEATS,
-  SEEDED_BOOKINGS,
   SEATS_PER_FLIGHT,
   countPassengerSeats,
   ensureCaptainSeats,
@@ -37,9 +36,9 @@ import type {
   VibeTag,
 } from "./types/flight";
 
-function mergeBookings(incoming: Partial<SeatBooking>[], base?: SeatBooking[]): SeatBooking[] {
+function mergeBookings(incoming: Partial<SeatBooking>[], base: SeatBooking[] = []): SeatBooking[] {
   const map = new Map<string, SeatBooking>();
-  for (const b of base ?? SEEDED_BOOKINGS) {
+  for (const b of base) {
     const normalized = normalizeSeatRow(b);
     if (!normalized || isCaptainSeat(normalized)) continue;
     map.set(makeBookingKey(normalized.flight_code, normalized.seat_code), normalized);
@@ -156,7 +155,7 @@ export function App() {
 
       if (!seatsRes.error && Array.isArray(seatsRes.data)) {
         const remoteRows = seatsRes.data as Partial<SeatBooking>[];
-        const merged = mergeBookings(remoteRows, remoteRows.length > 0 ? [] : SEEDED_BOOKINGS);
+        const merged = mergeBookings(remoteRows, []);
         setBookings(merged);
         saveLocalBookings(merged);
 

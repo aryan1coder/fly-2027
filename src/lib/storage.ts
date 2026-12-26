@@ -1,14 +1,32 @@
 import {
-  SEEDED_BOOKINGS,
   ensureCaptainSeats,
   isCaptainSeat,
   normalizeSeatRow,
 } from "../data/seats";
 import type { SeatBooking } from "../types/flight";
 
-const LOCAL_BOOKINGS_KEY = "ax2027_bookings_v3";
-const DEVICE_SEAT_KEY = "ax2027_my_booking_v3";
+const LOCAL_BOOKINGS_KEY = "ax2027_bookings_v4";
+const DEVICE_SEAT_KEY = "ax2027_my_booking_v4";
 const DEVICE_HASH_KEY = "ax2027_device_hash_v1";
+const LEGACY_KEYS = [
+  "ax2027_bookings_v1",
+  "ax2027_bookings_v2",
+  "ax2027_bookings_v3",
+  "ax2027_my_booking_v1",
+  "ax2027_my_booking_v2",
+  "ax2027_my_booking_v3",
+];
+
+// Clean up any pre-production mock cache keys once
+function purgeLegacyCache(): void {
+  try {
+    for (const key of LEGACY_KEYS) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function fallbackHash(input: string): string {
   let h1 = 0xdeadbeef ^ input.length;
@@ -66,19 +84,20 @@ export async function getOrCreateDeviceHash(): Promise<string> {
 }
 
 export function loadLocalBookings(): SeatBooking[] {
+  purgeLegacyCache();
   try {
     const raw = window.localStorage.getItem(LOCAL_BOOKINGS_KEY);
-    if (!raw) return ensureCaptainSeats(SEEDED_BOOKINGS);
+    if (!raw) return ensureCaptainSeats([]);
     const parsed = JSON.parse(raw) as Partial<SeatBooking>[];
     if (!Array.isArray(parsed) || parsed.length === 0) {
-      return ensureCaptainSeats(SEEDED_BOOKINGS);
+      return ensureCaptainSeats([]);
     }
     const normalized = parsed
       .map((row) => normalizeSeatRow(row))
       .filter((b): b is SeatBooking => b !== null);
-    return ensureCaptainSeats(normalized.length > 0 ? normalized : SEEDED_BOOKINGS);
+    return ensureCaptainSeats(normalized);
   } catch {
-    return ensureCaptainSeats(SEEDED_BOOKINGS);
+    return ensureCaptainSeats([]);
   }
 }
 
@@ -92,6 +111,7 @@ export function saveLocalBookings(bookings: SeatBooking[]): void {
 }
 
 export function loadDeviceBooking(): SeatBooking | null {
+  purgeLegacyCache();
   try {
     const raw = window.localStorage.getItem(DEVICE_SEAT_KEY);
     if (!raw) return null;

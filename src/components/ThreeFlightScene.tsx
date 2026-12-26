@@ -744,7 +744,7 @@ export function ThreeFlightScene({
           });
         }
 
-        // Lightweight collision staggering pass (prevents @rohit_s / @sneha.m overlap!)
+        // Lightweight collision staggering pass (prevents adjacent seat label overlap)
         visibleLabels.sort((a, b) => a.priority - b.priority || a.y - b.y);
         const placed: Array<{ x: number; y: number }> = [];
         for (const item of visibleLabels) {
