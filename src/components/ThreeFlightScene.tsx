@@ -47,12 +47,6 @@ const MAX_X = 0.44;
 const MIN_Z = -9.8;
 const MAX_Z = 11.4;
 
-const FLIGHT_CTA_LABEL: Record<FlightCode, string> = {
-  "AX-2027A": "Board the Delusion",
-  "AX-2027B": "Skip the Queue",
-  "AX-2027C": "Board Backup",
-};
-
 const WITTY_TICKER =
   "Baggage limit: 0 exes   •   Emotional luggage: carry-on only   •   Wi-Fi: faster than your replies   •   Window seats: for staring at life choices   •   ";
 
@@ -1064,6 +1058,29 @@ export function ThreeFlightScene({
               </div>
             </div>
 
+            {/* Compact 3-Step Flow Guide right above fleet cards */}
+            <div
+              className="font-mono-tech"
+              style={{
+                width: "100%",
+                maxWidth: 720,
+                textAlign: "center",
+                padding: "5px 10px",
+                borderRadius: 9999,
+                background: "rgba(15, 23, 42, 0.86)",
+                color: "#F8FAFC",
+                fontSize: 9.5,
+                fontWeight: 700,
+                letterSpacing: "0.02em",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                boxShadow: "0 6px 18px rgba(15, 23, 42, 0.16)",
+              }}
+            >
+              1. Pick Jet → 2. Walk Aisle &amp; Tap Seat → 3. Drop Story Pass
+            </div>
+
             {/* Side-by-Side 2-Column (or 3-Column when C unlocks) Non-Overlapping Grid */}
             <div
               style={{
@@ -1150,7 +1167,7 @@ export function ThreeFlightScene({
                         marginTop: 2,
                       }}
                     >
-                      <span>{isFull ? "Full — Backup?" : FLIGHT_CTA_LABEL[flight.code]}</span>
+                      <span>{isFull ? "Full — Backup?" : "Enter Cabin"}</span>
                       <ArrowRight size={11} strokeWidth={2.6} />
                     </div>
                   </button>

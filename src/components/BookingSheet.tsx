@@ -56,9 +56,9 @@ export function BookingSheet({
 }: BookingSheetProps) {
   const flight = getFlightConfig(activeFlight);
   const [nameInput, setNameInput] = useState("");
-  const [selectedDests, setSelectedDests] = useState<string[]>(["Tokyo"]);
+  const [selectedDests, setSelectedDests] = useState<string[]>([]);
   const [customDest, setCustomDest] = useState("");
-  const [selectedGoals, setSelectedGoals] = useState<string[]>(["Ship SaaS"]);
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [customGoal, setCustomGoal] = useState("");
   const [goalFeedback, setGoalFeedback] = useState<string | null>(null);
   const [vibe, setVibe] = useState<VibeTag>("Locked In");
@@ -66,9 +66,10 @@ export function BookingSheet({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function toggleDestination(name: string) {
+    setErrorMsg(null);
     setSelectedDests((prev) => {
       if (prev.includes(name)) {
-        return prev.length > 1 ? prev.filter((d) => d !== name) : prev;
+        return prev.filter((d) => d !== name);
       }
       if (prev.length >= MAX_DESTINATIONS) {
         return [...prev.slice(1), name];
@@ -80,6 +81,7 @@ export function BookingSheet({
   function addCustomDestination() {
     const clean = customDest.trim().slice(0, 22);
     if (!clean) return;
+    setErrorMsg(null);
     setSelectedDests((prev) => {
       if (prev.some((d) => d.toLowerCase() === clean.toLowerCase())) return prev;
       if (prev.length >= MAX_DESTINATIONS) return [...prev.slice(1), clean];
@@ -133,14 +135,17 @@ export function BookingSheet({
       setErrorMsg("Enter your @handle to print your boarding pass.");
       return;
     }
+    if (selectedDests.length === 0) {
+      setErrorMsg("Pick at least 1 destination for 2027.");
+      return;
+    }
 
-    const finalDests = selectedDests.length > 0 ? selectedDests : ["Tokyo"];
     setErrorMsg(null);
     await onConfirmBooking({
       name: cleanHandle,
       handle: formatHandle(cleanHandle),
       avatar_gender: avatarGender,
-      destinations: finalDests,
+      destinations: selectedDests,
       goals: selectedGoals,
       vibe,
     });
@@ -663,7 +668,7 @@ export function BookingSheet({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isSubmitting || isFlightFull}
+                disabled={isSubmitting || isFlightFull || selectedDests.length === 0}
                 style={{
                   width: "100%",
                   padding: "13px 16px",
@@ -674,12 +679,32 @@ export function BookingSheet({
                   fontSize: 13,
                   fontWeight: 800,
                   letterSpacing: "0.04em",
-                  cursor: isSubmitting ? "wait" : "pointer",
+                  opacity: isSubmitting || isFlightFull || selectedDests.length === 0 ? 0.52 : 1,
+                  cursor: isSubmitting
+                    ? "wait"
+                    : selectedDests.length === 0 || isFlightFull
+                    ? "not-allowed"
+                    : "pointer",
                   boxShadow: "0 10px 22px -8px rgba(2, 132, 199, 0.5)",
                 }}
               >
-                {isSubmitting ? "CONFIRMING..." : "CONFIRM & PRINT BOARDING PASS"}
+                {isSubmitting
+                  ? "CONFIRMING..."
+                  : selectedDests.length === 0
+                  ? "PICK 1–3 DESTINATIONS FIRST"
+                  : "CONFIRM & PRINT BOARDING PASS"}
               </button>
+              <div
+                style={{
+                  marginTop: 6,
+                  textAlign: "center",
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: "#475569",
+                }}
+              >
+                Pick 1–3 destinations • add custom 2027 goals
+              </div>
             </div>
           </div>
         </div>

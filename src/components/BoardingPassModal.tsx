@@ -874,6 +874,26 @@ export function BoardingPassModal({
         </button>
       </div>
 
+      {/* Top Status / Instruction Bar */}
+      <div
+        data-export-ignore="true"
+        style={{
+          width: "100%",
+          maxWidth: 366,
+          padding: "6px 12px",
+          borderRadius: 12,
+          background: "rgba(255, 255, 255, 0.14)",
+          border: "1px solid rgba(254, 243, 199, 0.36)",
+          color: "#FEF3C7",
+          fontSize: 11,
+          fontWeight: 700,
+          textAlign: "center",
+          lineHeight: 1.3,
+        }}
+      >
+        Booked! Save your 9:16 pass &amp; attach the link sticker on IG Story.
+      </div>
+
       {/* Interactive Live Preview Stage (NOT captured by html-to-image) */}
       <div
         style={{
@@ -1396,6 +1416,36 @@ export function BoardingPassModal({
         <button
           data-export-ignore="true"
           type="button"
+          onClick={handleShareToStory}
+          disabled={busyAction !== null}
+          style={{
+            flex: "1 1 auto",
+            minWidth: 0,
+            padding: "11px 10px",
+            borderRadius: 13,
+            border: "none",
+            background:
+              "linear-gradient(135deg, #E1306C 0%, #C13584 52%, #F77737 100%)",
+            color: "#FFFFFF",
+            fontSize: 11.5,
+            fontWeight: 800,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 5,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
+            cursor: busyAction ? "wait" : "pointer",
+            boxShadow: "0 10px 22px -8px rgba(225, 48, 108, 0.52)",
+          }}
+        >
+          <InstagramIcon size={14} />
+          <span>{busyAction === "share" ? "Sharing..." : "Share to Story"}</span>
+        </button>
+
+        <button
+          data-export-ignore="true"
+          type="button"
           onClick={handleDownloadPng}
           disabled={busyAction !== null}
           style={{
@@ -1431,36 +1481,6 @@ export function BoardingPassModal({
         <button
           data-export-ignore="true"
           type="button"
-          onClick={handleShareToStory}
-          disabled={busyAction !== null}
-          style={{
-            flex: "1 1 auto",
-            minWidth: 0,
-            padding: "11px 10px",
-            borderRadius: 13,
-            border: "none",
-            background:
-              "linear-gradient(135deg, #E1306C 0%, #C13584 52%, #F77737 100%)",
-            color: "#FFFFFF",
-            fontSize: 11.5,
-            fontWeight: 800,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 5,
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-            cursor: busyAction ? "wait" : "pointer",
-            boxShadow: "0 10px 22px -8px rgba(225, 48, 108, 0.52)",
-          }}
-        >
-          <InstagramIcon size={14} />
-          <span>{busyAction === "share" ? "Sharing..." : "Share to Story"}</span>
-        </button>
-
-        <button
-          data-export-ignore="true"
-          type="button"
           onClick={() => setFlipped((prev) => !prev)}
           style={{
             flex: "0 0 auto",
@@ -1483,6 +1503,20 @@ export function BoardingPassModal({
           <RotateCw size={13} style={{ flexShrink: 0 }} />
           <span>{flipped ? "Show Pass" : "Flip Pass"}</span>
         </button>
+      </div>
+
+      {/* 1-Line IG Story Link Sticker Micro-Hint */}
+      <div
+        data-export-ignore="true"
+        style={{
+          fontSize: 10.5,
+          fontWeight: 600,
+          color: "rgba(255, 255, 255, 0.82)",
+          textAlign: "center",
+          lineHeight: 1.25,
+        }}
+      >
+        Tip: paste your Vercel link sticker above the footer
       </div>
     </div>
   );
