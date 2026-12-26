@@ -153,7 +153,11 @@ export function TopHeader({
               }}
             />
           )}
-          <span>{`${countdown.days}d:${countdown.hours}h:${countdown.minutes}m`}</span>
+          <span>
+            {countdown.isLive
+              ? "ARRIVED • 2027"
+              : `${countdown.days}d:${countdown.hours}h:${countdown.minutes}m`}
+          </span>
         </div>
 
         {/* Right: Clickable @aryan.saxena05 Link */}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrivalOverlay } from "./components/ArrivalOverlay";
 import { BoardingPassModal } from "./components/BoardingPassModal";
 import { BookingSheet } from "./components/BookingSheet";
 import { FooterMark } from "./components/FooterMark";
@@ -90,6 +91,7 @@ export function App() {
   const [showPilotCard, setShowPilotCard] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [showBoardingPass, setShowBoardingPass] = useState(false);
+  const [arrivalDismissed, setArrivalDismissed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRealtime, setIsRealtime] = useState(false);
   const [bookingNotice, setBookingNotice] = useState<string | null>(null);
@@ -123,8 +125,15 @@ export function App() {
     [bookings, activeFlight, activeCapacity]
   );
 
+  const isNewYear2027 = countdown.isLive;
+  const showArrivalOverlay = isNewYear2027 && !arrivalDismissed;
+
   const isModalOpen =
-    sheetOpen || showBoardingPass || showPilotCard || Boolean(inspectedBooking);
+    sheetOpen ||
+    showBoardingPass ||
+    showPilotCard ||
+    Boolean(inspectedBooking) ||
+    showArrivalOverlay;
 
   // Live countdown ticker
   useEffect(() => {
@@ -404,6 +413,8 @@ export function App() {
             ? myBooking.seat_code
             : null
         }
+        isNewYear2027={isNewYear2027}
+        countdownShort={countdown.shortLabel}
         paused={isModalOpen}
         onSelectPlane={handleEnterPlane}
         onSelectSeat={handleSelectSeat}
@@ -491,6 +502,25 @@ export function App() {
           booking={myBooking}
           countdown={countdown}
           onClose={() => setShowBoardingPass(false)}
+        />
+      )}
+
+      {/* Automatic Jan 1, 2027 (or ?preview2027=1) Arrival Takeover */}
+      {showArrivalOverlay && (
+        <ArrivalOverlay
+          hasBooking={Boolean(myBooking)}
+          onViewBoardingPass={() => {
+            setArrivalDismissed(true);
+            if (myBooking) {
+              setShowBoardingPass(true);
+            } else {
+              handleEnterPlane(activeFlight);
+            }
+          }}
+          onExploreCabin={() => {
+            setArrivalDismissed(true);
+            handleEnterPlane(activeFlight);
+          }}
         />
       )}
     </main>

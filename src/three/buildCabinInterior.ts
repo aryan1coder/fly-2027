@@ -2,6 +2,10 @@ import * as THREE from "three";
 import { CABIN_ROWS, CABIN_SEATS, isCaptainSeat } from "../data/seats";
 import type { CabinSeat, FlightCode, SeatBooking } from "../types/flight";
 import { buildAvatarBust, type AnimatedAvatar } from "./buildAvatarBust";
+import {
+  createAvionicsTexture,
+  createWindshieldTexture,
+} from "./cockpitDisplay";
 import type { SharedResources } from "./materialsAndGeos";
 
 export interface SeatAnchor {
@@ -19,6 +23,7 @@ export interface BuiltCabin {
   avatars: AnimatedAvatar[];
   podMap: Map<string, THREE.Group>;
   focusRing: THREE.Mesh;
+  updateCockpit: (elapsedSec: number, isArrived: boolean, countdownText: string) => void;
   disposeExtras: () => void;
 }
 
@@ -44,7 +49,7 @@ export function getColWorldX(col: "A" | "B" | "C" | "D"): number {
 }
 
 export function getZoneLabelForZ(z: number): string {
-  if (z <= -8.4) return "CAPT / 00 • COCKPIT";
+  if (z <= -7.6) return "CAPT / 00 • COCKPIT";
   if (z <= -5.2) return "FIRST CLASS • ROWS 1–2";
   if (z >= -1.2 && z <= 1.2) return "EXIT • ROW 6";
   if (z >= 7.8) return "TAIL • ROW 12";
@@ -146,18 +151,135 @@ export function buildCabinInterior(
   aftWall.rotation.y = Math.PI;
   group.add(aftWall);
 
-  // Panoramic Cockpit Arch & Sunlit Windshield
-  const windshieldGeo = new THREE.CircleGeometry(2.55, 24, 0, Math.PI);
+  // Layered Panoramic Cockpit Windshield + Metallic Mullions + Glass Avionics Strip
+  const windshieldTex = createWindshieldTexture();
+  const avionicsTex = createAvionicsTexture();
+
+  const windshieldGeo = new THREE.CircleGeometry(2.68, 32, 0, Math.PI);
   extraGeos.push(windshieldGeo);
-  const windshield = new THREE.Mesh(windshieldGeo, res.mats.windowSky);
-  windshield.position.set(0, 1.15, -13.6);
+  const windshieldMat = new THREE.MeshBasicMaterial({
+    map: windshieldTex.texture,
+    toneMapped: false,
+  });
+  extraMats.push(windshieldMat);
+  const windshield = new THREE.Mesh(windshieldGeo, windshieldMat);
+  windshield.position.set(0, 1.18, -13.68);
   group.add(windshield);
 
-  const glareShieldGeo = new THREE.BoxGeometry(5.2, 0.94, 1.4);
+  // Outer curved metallic brow frame around windshield
+  const windshieldBrowGeo = new THREE.TorusGeometry(2.68, 0.085, 8, 32, Math.PI);
+  extraGeos.push(windshieldBrowGeo);
+  const windshieldBrow = new THREE.Mesh(windshieldBrowGeo, res.mats.darkMetal);
+  windshieldBrow.position.set(0, 1.18, -13.62);
+  group.add(windshieldBrow);
+
+  // Slim metallic windshield mullions (center + angled left/right pillars)
+  const centerPillarGeo = new THREE.BoxGeometry(0.08, 2.66, 0.14);
+  extraGeos.push(centerPillarGeo);
+  const centerPillar = new THREE.Mesh(centerPillarGeo, res.mats.darkMetal);
+  centerPillar.position.set(0, 2.5, -13.56);
+  group.add(centerPillar);
+
+  const sidePillarGeo = new THREE.BoxGeometry(0.068, 2.45, 0.12);
+  extraGeos.push(sidePillarGeo);
+  for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(sidePillarGeo, res.mats.silverTrim);
+    pillar.position.set(side * 1.18, 2.24, -13.55);
+    pillar.rotation.z = side * 0.28;
+    group.add(pillar);
+  }
+
+  // Subtle translucent glass reflection sheen just in front of sky dome
+  const sheenGeo = new THREE.CircleGeometry(2.64, 24, 0, Math.PI);
+  extraGeos.push(sheenGeo);
+  const sheenMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.09,
+    depthWrite: false,
+  });
+  extraMats.push(sheenMat);
+  const sheen = new THREE.Mesh(sheenGeo, sheenMat);
+  sheen.position.set(0, 1.18, -13.62);
+  group.add(sheen);
+
+  // Cockpit Glare Shield Housing
+  const glareShieldGeo = new THREE.BoxGeometry(5.35, 0.94, 1.44);
   extraGeos.push(glareShieldGeo);
   const glareShield = new THREE.Mesh(glareShieldGeo, res.mats.darkMetal);
   glareShield.position.set(0, 0.56, -13.55);
   group.add(glareShield);
+
+  // Sleek curved glass cockpit avionics strip facing the cabin (FL380 • 0.85 MACH • 2027° • live countdown + radar arc)
+  const avionicsGeo = new THREE.PlaneGeometry(3.25, 0.74, 16, 1);
+  // Gently bend the avionics strip into a curved cockpit panel
+  const posAttr = avionicsGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    posAttr.setZ(i, -(vx * vx) * 0.036);
+  }
+  avionicsGeo.computeVertexNormals();
+  extraGeos.push(avionicsGeo);
+
+  const avionicsMat = new THREE.MeshBasicMaterial({
+    map: avionicsTex.texture,
+    toneMapped: false,
+  });
+  extraMats.push(avionicsMat);
+  const avionicsStrip = new THREE.Mesh(avionicsGeo, avionicsMat);
+  avionicsStrip.position.set(0, 2.28, -13.22);
+  avionicsStrip.rotation.x = 0.04;
+  group.add(avionicsStrip);
+
+  // Subtle metallic HUD mounting stalks connecting avionics display to glare shield
+  const stalkGeo = new THREE.BoxGeometry(0.055, 1.38, 0.06);
+  extraGeos.push(stalkGeo);
+  for (const side of [-1.2, 1.2]) {
+    const stalk = new THREE.Mesh(stalkGeo, res.mats.darkMetal);
+    stalk.position.set(side, 1.44, -13.28);
+    group.add(stalk);
+  }
+
+  // Soft circular bokeh texture so golden arrival sparks glow cleanly (zero square dots)
+  const sparkCanvas = document.createElement("canvas");
+  sparkCanvas.width = 64;
+  sparkCanvas.height = 64;
+  const sctx = sparkCanvas.getContext("2d")!;
+  const sg = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  sg.addColorStop(0, "rgba(255, 251, 235, 1)");
+  sg.addColorStop(0.35, "rgba(253, 224, 71, 0.9)");
+  sg.addColorStop(1, "rgba(253, 224, 71, 0)");
+  sctx.fillStyle = sg;
+  sctx.fillRect(0, 0, 64, 64);
+  const sparkCircleTex = new THREE.CanvasTexture(sparkCanvas);
+  sparkCircleTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Lightweight GPU-only golden celebration particle glow (visible only when 2027 arrives)
+  const sparkCount = 68;
+  const sparkPositions = new Float32Array(sparkCount * 3);
+  const sparkBaseY = new Float32Array(sparkCount);
+  for (let i = 0; i < sparkCount; i++) {
+    sparkPositions[i * 3] = (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1 * 4.2 - 2.1;
+    const by = 1.1 + ((((Math.sin(i * 78.233) * 19341.123) % 1) + 1) % 1) * 2.3;
+    sparkBaseY[i] = by;
+    sparkPositions[i * 3 + 1] = by;
+    sparkPositions[i * 3 + 2] = -13.38 + ((i % 7) - 3) * 0.08;
+  }
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPositions, 3));
+  extraGeos.push(sparkGeo);
+  const sparkMat = new THREE.PointsMaterial({
+    map: sparkCircleTex,
+    color: 0xfef08a,
+    size: 0.16,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  });
+  extraMats.push(sparkMat);
+  const arrivalSparks = new THREE.Points(sparkGeo, sparkMat);
+  arrivalSparks.visible = false;
+  group.add(arrivalSparks);
 
   const archGeo = new THREE.TorusGeometry(3.0, 0.065, 8, 28, Math.PI);
   extraGeos.push(archGeo);
@@ -216,7 +338,7 @@ export function buildCabinInterior(
     id: "CAPT-00",
     seat: null,
     isPilot: true,
-    worldPos: new THREE.Vector3(0, 1.56, -12.15),
+    worldPos: new THREE.Vector3(0, 1.42, -12.15),
     booking: null,
   });
 
@@ -360,6 +482,46 @@ export function buildCabinInterior(
     });
   });
 
+  let lastSkyUpdate = -1;
+  let lastAvionicsUpdate = -1;
+  let lastCountdownStr = "";
+  let lastArrivedState: boolean | null = null;
+
+  function updateCockpit(elapsedSec: number, isArrived: boolean, countdownText: string) {
+    const stateChanged = lastArrivedState !== isArrived;
+    if (stateChanged) {
+      lastArrivedState = isArrived;
+      arrivalSparks.visible = isArrived;
+    }
+
+    // Throttle windshield sky redraw to ~10 Hz (smooth clouds, ultra-lightweight GPU/CPU)
+    if (stateChanged || lastSkyUpdate < 0 || elapsedSec - lastSkyUpdate >= 0.1) {
+      lastSkyUpdate = elapsedSec;
+      windshieldTex.update(elapsedSec, isArrived, countdownText);
+    }
+
+    // Throttle avionics redraw to ~2 Hz (or instantly on countdown text / arrival change)
+    if (
+      stateChanged ||
+      countdownText !== lastCountdownStr ||
+      lastAvionicsUpdate < 0 ||
+      elapsedSec - lastAvionicsUpdate >= 0.5
+    ) {
+      lastAvionicsUpdate = elapsedSec;
+      lastCountdownStr = countdownText;
+      avionicsTex.update(elapsedSec, isArrived, countdownText);
+    }
+
+    if (isArrived) {
+      const attr = sparkGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < sparkCount; i++) {
+        const y = 0.8 + ((sparkBaseY[i] - 0.8 + elapsedSec * (0.28 + (i % 4) * 0.08)) % 2.45);
+        attr.setY(i, y);
+      }
+      attr.needsUpdate = true;
+    }
+  }
+
   return {
     group,
     hitboxes,
@@ -367,7 +529,11 @@ export function buildCabinInterior(
     avatars,
     podMap,
     focusRing,
+    updateCockpit,
     disposeExtras: () => {
+      windshieldTex.dispose();
+      avionicsTex.dispose();
+      sparkCircleTex.dispose();
       extraGeos.forEach((g) => g.dispose());
       extraMats.forEach((m) => m.dispose());
     },

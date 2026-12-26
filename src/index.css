@@ -283,13 +283,39 @@ input {
   scrollbar-width: none;
 }
 
+/* GPU-only Arrival Celebration Sparks */
+@keyframes arrivalSparkFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.92;
+  }
+  82% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate3d(18px, 104dvh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.arrival-spark {
+  animation-name: arrivalSparkFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .window-clouds-track,
   .hangar-ticker-track,
   .jet-float-a,
   .jet-float-b,
-  .swipe-hint-nudge {
+  .swipe-hint-nudge,
+  .arrival-spark {
     animation: none !important;
   }
   .stage-view,

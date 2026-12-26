@@ -26,6 +26,8 @@ interface ThreeFlightSceneProps {
   isFlightCUnlocked: boolean;
   selectedSeatCode: string | null;
   mySeatCode: string | null;
+  isNewYear2027: boolean;
+  countdownShort: string;
   paused: boolean;
   onSelectPlane: (code: FlightCode) => void;
   onSelectSeat: (seat: CabinSeat, booking: SeatBooking | null) => void;
@@ -67,6 +69,8 @@ export function ThreeFlightScene({
   isFlightCUnlocked,
   selectedSeatCode,
   mySeatCode,
+  isNewYear2027,
+  countdownShort,
   paused,
   onSelectPlane,
   onSelectSeat,
@@ -104,6 +108,8 @@ export function ThreeFlightScene({
   const modeRef = useRef(mode);
   const pausedRef = useRef(paused);
   const activeFlightRef = useRef(activeFlight);
+  const isNewYearRef = useRef(isNewYear2027);
+  const countdownShortRef = useRef(countdownShort);
   const onSelectPlaneRef = useRef(onSelectPlane);
   const onSelectSeatRef = useRef(onSelectSeat);
   const onOpenPilotRef = useRef(onOpenPilotCard);
@@ -111,6 +117,8 @@ export function ThreeFlightScene({
   modeRef.current = mode;
   pausedRef.current = paused;
   activeFlightRef.current = activeFlight;
+  isNewYearRef.current = isNewYear2027;
+  countdownShortRef.current = countdownShort;
   onSelectPlaneRef.current = onSelectPlane;
   onSelectSeatRef.current = onSelectSeat;
   onOpenPilotRef.current = onOpenPilotCard;
@@ -143,7 +151,7 @@ export function ThreeFlightScene({
   function jumpToZone(row: number | "pilot") {
     const targetZ =
       row === "pilot"
-        ? -9.4
+        ? -7.9
         : Math.min(MAX_Z, Math.max(MIN_Z, getRowWorldZ(row) + 3.4));
     corridorRef.current.targetX = 0;
     corridorRef.current.targetZ = targetZ;
@@ -687,6 +695,13 @@ export function ThreeFlightScene({
           setZoneIndicator(nextZone);
         }
 
+        // Update panoramic cockpit windshield, curved glass avionics & arrival sparks
+        builtCabinRef.current.updateCockpit(
+          reducedMotion ? 0 : t,
+          isNewYearRef.current,
+          countdownShortRef.current
+        );
+
         // Gentle breathing bob + subtle head turn on 3D busts
         for (const av of builtCabinRef.current.avatars) {
           const bob = reducedMotion ? 0 : Math.sin(t * 2.1 + av.phase) * 0.018;
@@ -1150,7 +1165,7 @@ export function ThreeFlightScene({
             className="glass-pill"
             style={{
               position: "fixed",
-              bottom: "max(176px, calc(env(safe-area-inset-bottom) + 170px))",
+              top: "max(60px, calc(env(safe-area-inset-top) + 56px))",
               left: "50%",
               transform: "translateX(-50%)",
               zIndex: 35,
