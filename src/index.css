@@ -343,6 +343,58 @@ input {
   will-change: transform;
 }
 
+/* Tactile Fleet Card & Breathing Gradient CTA */
+.fleet-card-tap {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  will-change: transform;
+}
+
+.fleet-card-tap:active {
+  transform: scale(0.96);
+  transition-duration: 70ms;
+}
+
+@keyframes fleetCtaSheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  55%, 100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes fleetCtaGlow {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fleet-cta-pill {
+  position: relative;
+  overflow: hidden;
+  animation: fleetCtaGlow 2.4s ease-in-out infinite;
+}
+
+.fleet-cta-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  animation: fleetCtaSheen 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .window-clouds-track,
@@ -352,9 +404,12 @@ input {
   .swipe-hint-nudge,
   .arrival-spark,
   .live-pulse-dot,
-  .phone-rotate-hint {
+  .phone-rotate-hint,
+  .fleet-cta-pill,
+  .fleet-cta-pill::after {
     animation: none !important;
   }
+  .fleet-card-tap,
   .stage-view,
   .side-seat-btn,
   .medallion-lift {

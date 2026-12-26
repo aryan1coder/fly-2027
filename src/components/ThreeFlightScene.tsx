@@ -1085,15 +1085,37 @@ export function ThreeFlightScene({
               {visibleFlights.map((flight) => {
                 const count = countPassengerSeats(bookings, flight.code);
                 const isFull = count >= flight.capacity;
+                const ctaBg = isFull
+                  ? "linear-gradient(90deg, #E11D48 0%, #BE123C 100%)"
+                  : flight.code === "AX-2027B"
+                  ? "linear-gradient(90deg, #6366F1 0%, #7C3AED 100%)"
+                  : flight.code === "AX-2027C"
+                  ? "linear-gradient(90deg, #14B8A6 0%, #0D9488 100%)"
+                  : "linear-gradient(90deg, #0EA5E9 0%, #2563EB 100%)";
+                const ctaShadow = isFull
+                  ? "0 10px 22px -6px rgba(225, 29, 72, 0.45)"
+                  : flight.code === "AX-2027B"
+                  ? "0 10px 22px -6px rgba(99, 102, 241, 0.48)"
+                  : flight.code === "AX-2027C"
+                  ? "0 10px 22px -6px rgba(20, 184, 166, 0.46)"
+                  : "0 10px 22px -6px rgba(14, 165, 233, 0.48)";
+                const ctaRing = isFull
+                  ? "0 0 0 1px rgba(225, 29, 72, 0.25)"
+                  : flight.code === "AX-2027B"
+                  ? "0 0 0 1px rgba(99, 102, 241, 0.28)"
+                  : flight.code === "AX-2027C"
+                  ? "0 0 0 1px rgba(20, 184, 166, 0.28)"
+                  : "0 0 0 1px rgba(14, 165, 233, 0.28)";
+
                 return (
                   <button
                     key={flight.code}
                     type="button"
                     onClick={() => handleJetClick(flight.code)}
-                    className="glass-card"
+                    className="glass-card fleet-card-tap"
                     style={{
-                      borderRadius: 18,
-                      padding: "10px 11px",
+                      borderRadius: 20,
+                      padding: "11px 11px 10px",
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "flex-start",
@@ -1103,6 +1125,7 @@ export function ThreeFlightScene({
                       textAlign: "left",
                       cursor: "pointer",
                       minWidth: 0,
+                      width: "100%",
                     }}
                   >
                     <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
@@ -1114,10 +1137,11 @@ export function ThreeFlightScene({
                         style={{
                           fontSize: 8.5,
                           fontWeight: 700,
-                          padding: "1px 6px",
+                          padding: "2px 6px",
                           borderRadius: 9999,
                           background: isFull ? "#E11D48" : flight.accentSoft,
                           color: isFull ? "#FFFFFF" : flight.accent,
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {isFull ? "FULL" : `${count}/${flight.capacity}`}
@@ -1127,7 +1151,7 @@ export function ThreeFlightScene({
                     <div
                       className="font-display"
                       style={{
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: 800,
                         color: "#0F172A",
                         lineHeight: 1.15,
@@ -1149,17 +1173,46 @@ export function ThreeFlightScene({
 
                     <div
                       style={{
-                        display: "inline-flex",
-                        alignItems: "center",
+                        width: "100%",
+                        marginTop: 4,
+                        display: "flex",
+                        flexDirection: "column",
                         gap: 3,
-                        fontSize: 10.5,
-                        fontWeight: 800,
-                        color: isFull ? "#BE123C" : flight.accent,
-                        marginTop: 2,
                       }}
                     >
-                      <span>{isFull ? "Full — Backup?" : "Enter Cabin"}</span>
-                      <ArrowRight size={11} strokeWidth={2.6} />
+                      <span
+                        className="font-mono-tech"
+                        style={{
+                          fontSize: 8,
+                          fontWeight: 700,
+                          letterSpacing: "0.06em",
+                          color: isFull ? "#BE123C" : flight.accent,
+                        }}
+                      >
+                        {isFull ? "TRY BACKUP JET" : `BOARD ${flight.code}`}
+                      </span>
+                      <div
+                        className="fleet-cta-pill font-display"
+                        style={{
+                          width: "100%",
+                          padding: "11px 10px",
+                          borderRadius: 12,
+                          background: ctaBg,
+                          color: "#FFFFFF",
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          letterSpacing: "-0.01em",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 5,
+                          whiteSpace: "nowrap",
+                          boxShadow: `${ctaShadow}, ${ctaRing}`,
+                        }}
+                      >
+                        <span>{isFull ? "Full — Backup" : "Enter Cabin"}</span>
+                        <ArrowRight size={13} strokeWidth={2.8} style={{ flexShrink: 0 }} />
+                      </div>
                     </div>
                   </button>
                 );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Ticket, X } from "lucide-react";
 import {
   DESTINATION_PRESETS,
@@ -58,35 +58,97 @@ export function BookingSheet({
   const [nameInput, setNameInput] = useState("");
   const [selectedDests, setSelectedDests] = useState<string[]>([]);
   const [customDest, setCustomDest] = useState("");
+  const [destFeedback, setDestFeedback] = useState<string | null>(null);
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   const [customGoal, setCustomGoal] = useState("");
   const [goalFeedback, setGoalFeedback] = useState<string | null>(null);
   const [vibe, setVibe] = useState<VibeTag>("Locked In");
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [viewportBox, setViewportBox] = useState<{
+    height: number;
+    offsetTop: number;
+    maxSheetHeight: number;
+  }>(() => {
+    const h = typeof window !== "undefined" ? window.innerHeight : 800;
+    return { height: h, offsetTop: 0, maxSheetHeight: Math.round(h * 0.88) };
+  });
+
+  // Track visualViewport so iOS Safari / Android Chrome keyboards never hide the form or CTA
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+
+    function updateViewport() {
+      const vv = window.visualViewport;
+      const vpHeight = vv ? vv.height : window.innerHeight;
+      const vpOffsetTop = vv ? vv.offsetTop : 0;
+      const maxSheetHeight = Math.max(
+        260,
+        Math.min(window.innerHeight * 0.88, vpHeight - 12)
+      );
+      setViewportBox({ height: vpHeight, offsetTop: vpOffsetTop, maxSheetHeight });
+    }
+
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", updateViewport);
+    vv?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      vv?.removeEventListener("resize", updateViewport);
+      vv?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
+  }, [isOpen]);
+
+  function scrollInputIntoView(el: HTMLInputElement) {
+    window.setTimeout(() => {
+      try {
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+      } catch {
+        // Ignore unsupported options
+      }
+    }, 180);
+  }
 
   function toggleDestination(name: string) {
     setErrorMsg(null);
+    setDestFeedback(null);
     setSelectedDests((prev) => {
       if (prev.includes(name)) {
         return prev.filter((d) => d !== name);
       }
       if (prev.length >= MAX_DESTINATIONS) {
-        return [...prev.slice(1), name];
+        setDestFeedback(`Max ${MAX_DESTINATIONS} destinations. Remove one to swap.`);
+        return prev;
       }
       return [...prev, name];
     });
   }
 
+  function removeDestination(name: string) {
+    setDestFeedback(null);
+    setSelectedDests((prev) => prev.filter((d) => d !== name));
+  }
+
   function addCustomDestination() {
-    const clean = customDest.trim().slice(0, 22);
+    const clean = customDest.trim().replace(/\s+/g, " ").slice(0, 22);
     if (!clean) return;
     setErrorMsg(null);
-    setSelectedDests((prev) => {
-      if (prev.some((d) => d.toLowerCase() === clean.toLowerCase())) return prev;
-      if (prev.length >= MAX_DESTINATIONS) return [...prev.slice(1), clean];
-      return [...prev, clean];
-    });
+    setDestFeedback(null);
+
+    if (selectedDests.some((d) => d.toLowerCase() === clean.toLowerCase())) {
+      setDestFeedback("Destination already added.");
+      setCustomDest("");
+      return;
+    }
+
+    if (selectedDests.length >= MAX_DESTINATIONS) {
+      setDestFeedback(`Max ${MAX_DESTINATIONS} destinations per pass.`);
+      return;
+    }
+
+    setSelectedDests((prev) => [...prev, clean]);
     setCustomDest("");
   }
 
@@ -152,6 +214,8 @@ export function BookingSheet({
   }
 
   const customSelectedGoals = selectedGoals.filter((g) => !GOAL_PRESETS.includes(g));
+  const cleanHandleReady = normalizeHandle(nameInput).length > 0;
+  const canSubmit = !isSubmitting && !isFlightFull && cleanHandleReady && selectedDests.length > 0;
 
   return (
     <>
@@ -205,12 +269,15 @@ export function BookingSheet({
         </button>
       </div>
 
-      {/* Slide-Up Booking Bottom Sheet (flex column + scrollable body + pinned CTA footer) */}
+      {/* Slide-Up Booking Bottom Sheet (visualViewport keyboard-safe flex layout) */}
       {isOpen && !myBooking && (
         <div
           style={{
             position: "fixed",
-            inset: 0,
+            left: 0,
+            right: 0,
+            top: viewportBox.offsetTop,
+            height: viewportBox.height,
             zIndex: 85,
             display: "flex",
             flexDirection: "column",
@@ -235,7 +302,7 @@ export function BookingSheet({
               position: "relative",
               zIndex: 1,
               width: "min(98vw, 440px)",
-              maxHeight: "88dvh",
+              maxHeight: viewportBox.maxSheetHeight,
               borderRadius: "24px 24px 0 0",
               overflow: "hidden",
               display: "flex",
@@ -299,7 +366,7 @@ export function BookingSheet({
                 flex: 1,
                 overflowY: "auto",
                 overscrollBehavior: "contain",
-                padding: "12px 16px 16px",
+                padding: "12px 16px 96px",
                 display: "flex",
                 flexDirection: "column",
                 gap: 12,
@@ -337,12 +404,12 @@ export function BookingSheet({
                     setNameInput(normalizeHandle(e.target.value));
                     if (errorMsg) setErrorMsg(null);
                   }}
+                  onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                   placeholder="your.handle"
                   maxLength={30}
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  autoFocus
                   style={{
                     width: "100%",
                     padding: "9px 0",
@@ -439,11 +506,45 @@ export function BookingSheet({
                 })}
               </div>
 
+              {/* Selected Destinations Removable Pills */}
+              {selectedDests.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {selectedDests.map((dest) => (
+                    <button
+                      key={dest}
+                      type="button"
+                      onClick={() => removeDestination(dest)}
+                      aria-label={`Remove destination ${dest}`}
+                      style={{
+                        padding: "4px 9px",
+                        borderRadius: 9999,
+                        border: `1.5px solid ${flight.accent}`,
+                        background: flight.accentSoft,
+                        color: flight.accent,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <span>{dest}</span>
+                      <X size={11} strokeWidth={2.8} />
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div style={{ display: "flex", gap: 6 }}>
                 <input
                   type="text"
                   value={customDest}
-                  onChange={(e) => setCustomDest(e.target.value)}
+                  onChange={(e) => {
+                    setCustomDest(e.target.value);
+                    if (destFeedback) setDestFeedback(null);
+                  }}
+                  onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -467,15 +568,16 @@ export function BookingSheet({
                 <button
                   type="button"
                   onClick={addCustomDestination}
+                  disabled={!customDest.trim()}
                   style={{
                     padding: "0 11px",
                     borderRadius: 10,
-                    border: "1px solid rgba(15, 23, 42, 0.16)",
-                    background: "#F1F5F9",
-                    color: "#0F172A",
+                    border: `1px solid ${customDest.trim() ? flight.accent : "rgba(15, 23, 42, 0.16)"}`,
+                    background: customDest.trim() ? flight.accentSoft : "#F1F5F9",
+                    color: customDest.trim() ? flight.accent : "#64748B",
                     fontSize: 11.5,
-                    fontWeight: 700,
-                    cursor: "pointer",
+                    fontWeight: 800,
+                    cursor: customDest.trim() ? "pointer" : "default",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 3,
@@ -485,6 +587,11 @@ export function BookingSheet({
                   Add
                 </button>
               </div>
+              {destFeedback && (
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: "#B45309" }}>
+                  {destFeedback}
+                </div>
+              )}
             </div>
 
             {/* 2027 Goals Multi-Select Chips + Full Custom Goal Input */}
@@ -564,6 +671,7 @@ export function BookingSheet({
                     setCustomGoal(e.target.value);
                     if (goalFeedback) setGoalFeedback(null);
                   }}
+                  onFocus={(e) => scrollInputIntoView(e.currentTarget)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -668,7 +776,7 @@ export function BookingSheet({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isSubmitting || isFlightFull || selectedDests.length === 0}
+                disabled={!canSubmit}
                 style={{
                   width: "100%",
                   padding: "13px 16px",
@@ -679,10 +787,10 @@ export function BookingSheet({
                   fontSize: 13,
                   fontWeight: 800,
                   letterSpacing: "0.04em",
-                  opacity: isSubmitting || isFlightFull || selectedDests.length === 0 ? 0.52 : 1,
+                  opacity: canSubmit ? 1 : 0.52,
                   cursor: isSubmitting
                     ? "wait"
-                    : selectedDests.length === 0 || isFlightFull
+                    : !canSubmit
                     ? "not-allowed"
                     : "pointer",
                   boxShadow: "0 10px 22px -8px rgba(2, 132, 199, 0.5)",
@@ -690,6 +798,8 @@ export function BookingSheet({
               >
                 {isSubmitting
                   ? "CONFIRMING..."
+                  : !cleanHandleReady
+                  ? "ENTER @HANDLE FIRST"
                   : selectedDests.length === 0
                   ? "PICK 1–3 DESTINATIONS FIRST"
                   : "CONFIRM & PRINT BOARDING PASS"}
