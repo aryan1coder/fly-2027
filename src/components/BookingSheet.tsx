@@ -7,6 +7,7 @@ import {
   formatHandle,
   getFlightConfig,
   getZoneBadgeText,
+  normalizeHandle,
 } from "../data/seats";
 import type {
   AvatarGender,
@@ -127,8 +128,8 @@ export function BookingSheet({
 
   async function handleSubmit() {
     if (isFlightFull || !selectedSeat) return;
-    const cleanInput = nameInput.trim();
-    if (!cleanInput) {
+    const cleanHandle = normalizeHandle(nameInput);
+    if (!cleanHandle) {
       setErrorMsg("Enter your @handle to print your boarding pass.");
       return;
     }
@@ -136,8 +137,8 @@ export function BookingSheet({
     const finalDests = selectedDests.length > 0 ? selectedDests : ["Tokyo"];
     setErrorMsg(null);
     await onConfirmBooking({
-      name: cleanInput.replace(/^@/, ""),
-      handle: formatHandle(cleanInput),
+      name: cleanHandle,
+      handle: formatHandle(cleanHandle),
       avatar_gender: avatarGender,
       destinations: finalDests,
       goals: selectedGoals,
@@ -301,28 +302,55 @@ export function BookingSheet({
             >
             {/* @handle + M/F Monogram Medallion Toggle */}
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <input
-                type="text"
-                value={nameInput}
-                onChange={(e) => {
-                  setNameInput(e.target.value);
-                  if (errorMsg) setErrorMsg(null);
-                }}
-                placeholder="@handle"
-                maxLength={28}
-                autoFocus
+              <div
                 style={{
                   flex: 1,
-                  padding: "9px 12px",
+                  display: "flex",
+                  alignItems: "center",
+                  padding: "0 12px",
                   borderRadius: 12,
                   border: "1.5px solid rgba(15, 23, 42, 0.16)",
                   background: "#FFFFFF",
-                  fontSize: 14,
-                  fontWeight: 700,
-                  color: "#0F172A",
-                  outline: "none",
                 }}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 800,
+                    color: "#64748B",
+                    marginRight: 2,
+                    userSelect: "none",
+                  }}
+                >
+                  @
+                </span>
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => {
+                    setNameInput(normalizeHandle(e.target.value));
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  placeholder="your.handle"
+                  maxLength={30}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                  style={{
+                    width: "100%",
+                    padding: "9px 0",
+                    border: "none",
+                    background: "transparent",
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: "#0F172A",
+                    textTransform: "lowercase",
+                    outline: "none",
+                  }}
+                />
+              </div>
               <div
                 style={{
                   display: "inline-flex",

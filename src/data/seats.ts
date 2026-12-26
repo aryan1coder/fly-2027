@@ -182,10 +182,23 @@ export const BAGGAGE_RULES = [
   },
 ];
 
+/**
+ * Canonical Instagram handle sanitizer:
+ * strips leading @ and spaces, lowercases everything, and drops invalid chars.
+ */
+export function normalizeHandle(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^@+/, "")
+    .replace(/\s+/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, "")
+    .slice(0, 30);
+}
+
 export function formatHandle(raw: string): string {
-  const trimmed = raw.trim().replace(/\s+/g, "_");
-  if (!trimmed) return "@traveler27";
-  return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
+  const clean = normalizeHandle(raw);
+  return clean ? `@${clean}` : "@traveler27";
 }
 
 export function getZoneBadgeText(seat: CabinSeat): string {

@@ -12,6 +12,7 @@ import {
   AIRLINE_NAME,
   BAGGAGE_RULES,
   CREATOR_HANDLE,
+  formatHandle,
   formatRouteSummary,
   getBookingDestinations,
   getFlightConfig,
@@ -95,6 +96,32 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2500);
 }
 
+async function copyCaptionSafely(text: string): Promise<void> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    }
+  } catch {
+    // Ignore clipboard errors in restricted WebViews
+  }
+}
+
+function canShareFilesSafely(file: File): boolean {
+  try {
+    return (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [file] })
+    );
+  } catch {
+    return false;
+  }
+}
+
+const STORY_FALLBACK_TOAST =
+  "Story PNG downloaded — open Instagram -> + -> Story & pick it";
+
 export function BoardingPassModal({
   booking,
   countdown,
@@ -102,6 +129,9 @@ export function BoardingPassModal({
 }: BoardingPassModalProps) {
   /** Dedicated isolated 9:16 node used exclusively by html-to-image */
   const exportCardRef = useRef<HTMLDivElement | null>(null);
+  const cachedBlobRef = useRef<Blob | null>(null);
+  const cachedFileRef = useRef<File | null>(null);
+  const inFlightRenderRef = useRef<Promise<{ blob: Blob; file: File }> | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const [flipped, setFlipped] = useState(false);
@@ -111,11 +141,14 @@ export function BoardingPassModal({
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const flight = getFlightConfig(booking.flight_code);
+  const safeHandle = formatHandle(booking.handle);
   const destList = getBookingDestinations(booking);
   const route = formatRouteSummary(destList);
   const goals = booking.goals ?? [];
+  const goalsKey = goals.join("|");
   const seatRow = Number.parseInt(booking.seat_code, 10) || 1;
   const isFirstClass = seatRow <= 2;
+  const shareCaption = `Boarded ${booking.flight_code} (${booking.seat_code}) to ${route.codes} • Built by ${CREATOR_HANDLE}`;
 
   useEffect(() => {
     return () => {
@@ -126,7 +159,7 @@ export function BoardingPassModal({
   function showToast(msg: string) {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3600);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4200);
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -137,40 +170,86 @@ export function BoardingPassModal({
     setTilt({ x: -py * 8, y: px * 10 });
   }
 
-  async function renderExportBlob(): Promise<Blob> {
-    const node = exportCardRef.current;
-    if (!node) throw new Error("Export node not mounted");
-
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      await document.fonts.ready;
+  function getOrRenderExportAsset(): Promise<{ blob: Blob; file: File }> {
+    if (cachedBlobRef.current && cachedFileRef.current) {
+      return Promise.resolve({
+        blob: cachedBlobRef.current,
+        file: cachedFileRef.current,
+      });
     }
+    if (inFlightRenderRef.current) return inFlightRenderRef.current;
 
-    const opts = {
-      pixelRatio: 2,
-      cacheBust: true,
-      backgroundColor: "#F4F8FC",
-      width: EXPORT_WIDTH,
-      height: EXPORT_HEIGHT,
-      style: {
-        transform: "none",
-        margin: "0",
-      },
-    };
+    const task = (async () => {
+      const node = exportCardRef.current;
+      if (!node) throw new Error("Export node not mounted");
 
-    const blob = await toBlob(node, opts);
-    if (blob) return blob;
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        await document.fonts.ready;
+      }
 
-    // Fallback path if toBlob returns null in an older browser
-    const dataUrl = await toPng(node, opts);
-    const res = await fetch(dataUrl);
-    return res.blob();
+      const opts = {
+        pixelRatio: 2,
+        cacheBust: true,
+        backgroundColor: "#F4F8FC",
+        width: EXPORT_WIDTH,
+        height: EXPORT_HEIGHT,
+        style: {
+          transform: "none",
+          margin: "0",
+        },
+      };
+
+      let blob: Blob | null = null;
+      try {
+        blob = await toBlob(node, opts);
+      } catch {
+        blob = null;
+      }
+
+      if (!blob) {
+        const dataUrl = await toPng(node, opts);
+        const res = await fetch(dataUrl);
+        blob = await res.blob();
+      }
+
+      const file = new File([blob], EXPORT_FILENAME, { type: "image/png" });
+      cachedBlobRef.current = blob;
+      cachedFileRef.current = file;
+      return { blob, file };
+    })().finally(() => {
+      inFlightRenderRef.current = null;
+    });
+
+    inFlightRenderRef.current = task;
+    return task;
   }
+
+  // Pre-render & cache the 1080×1920 PNG File when the modal opens so
+  // Share to Story calls navigator.share synchronously inside the tap gesture.
+  useEffect(() => {
+    let cancelled = false;
+    cachedBlobRef.current = null;
+    cachedFileRef.current = null;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      getOrRenderExportAsset().catch(() => {
+        // Silent warm-up failure; click handler retries cleanly
+      });
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking.id, booking.flight_code, booking.seat_code, safeHandle, route.codes, goalsKey]);
 
   async function handleDownloadPng() {
     if (busyAction) return;
     setBusyAction("download");
     try {
-      const blob = await renderExportBlob();
+      const { blob } = await getOrRenderExportAsset();
       triggerBlobDownload(blob, EXPORT_FILENAME);
       setDownloadedOnce(true);
       showToast("9:16 PNG saved to your device");
@@ -182,45 +261,76 @@ export function BoardingPassModal({
     }
   }
 
-  async function handleShareToStory() {
-    if (busyAction) return;
-    setBusyAction("share");
-    let blob: Blob | null = null;
-    try {
-      blob = await renderExportBlob();
-      const file = new File([blob], EXPORT_FILENAME, { type: "image/png" });
+  function fallbackDownloadAndToast(blob: Blob) {
+    triggerBlobDownload(blob, EXPORT_FILENAME);
+    setDownloadedOnce(true);
+    void copyCaptionSafely(shareCaption);
+    showToast(STORY_FALLBACK_TOAST);
+  }
 
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          files: [file],
-          title: "FLIGHT 2027 Boarding Pass",
-          text: `Boarded ${booking.flight_code} • Built by ${CREATOR_HANDLE}`,
-        });
-        showToast("Opened share sheet — pick Instagram Story");
-        return;
+  function handleShareToStory() {
+    if (busyAction) return;
+
+    // Fast path: cached PNG ready → invoke navigator.share synchronously (zero async gap!)
+    const cachedBlob = cachedBlobRef.current;
+    const cachedFile = cachedFileRef.current;
+    if (cachedBlob && cachedFile) {
+      if (canShareFilesSafely(cachedFile)) {
+        setBusyAction("share");
+        try {
+          navigator
+            .share({
+              files: [cachedFile],
+              title: "FLIGHT 2027 Boarding Pass",
+              text: shareCaption,
+            })
+            .then(() => {
+              showToast("Opened share sheet — pick Instagram Story");
+            })
+            .catch(() => {
+              fallbackDownloadAndToast(cachedBlob);
+            })
+            .finally(() => {
+              setBusyAction(null);
+            });
+          return;
+        } catch {
+          setBusyAction(null);
+          fallbackDownloadAndToast(cachedBlob);
+          return;
+        }
       }
 
-      // Desktop / non-file-share browsers: auto-download fallback
-      triggerBlobDownload(blob, EXPORT_FILENAME);
-      setDownloadedOnce(true);
-      showToast("PNG saved — open Instagram Story & pick it");
-    } catch (err) {
-      // If user cancels share sheet (AbortError) or share throws, auto-download fallback
-      if (blob) {
-        triggerBlobDownload(blob, EXPORT_FILENAME);
-        setDownloadedOnce(true);
-        showToast("PNG saved — open Instagram Story & pick it");
-      } else {
+      fallbackDownloadAndToast(cachedBlob);
+      return;
+    }
+
+    // Slow path: user tapped before warm-up finished → build PNG then download + try share
+    setBusyAction("share");
+    getOrRenderExportAsset()
+      .then(async ({ blob, file }) => {
+        if (canShareFilesSafely(file)) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: "FLIGHT 2027 Boarding Pass",
+              text: shareCaption,
+            });
+            showToast("Opened share sheet — pick Instagram Story");
+            return;
+          } catch {
+            // Fall through to auto-download below
+          }
+        }
+        fallbackDownloadAndToast(blob);
+      })
+      .catch((err) => {
         console.error("Share to Story error:", err);
         showToast("Could not export PNG — please try again");
-      }
-    } finally {
-      setBusyAction(null);
-    }
+      })
+      .finally(() => {
+        setBusyAction(null);
+      });
   }
 
   return (
@@ -522,7 +632,7 @@ export function BoardingPassModal({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {booking.handle}
+                  {safeHandle}
                 </div>
                 <div style={{ fontSize: 16.5, fontWeight: 700, color: "#475569", marginTop: 2 }}>
                   {booking.name || "Passenger"}
@@ -703,14 +813,15 @@ export function BoardingPassModal({
             zIndex: 120,
             maxWidth: "calc(100vw - 24px)",
             padding: "8px 14px",
-            borderRadius: 9999,
+            borderRadius: 14,
             background: "rgba(15, 23, 42, 0.94)",
             border: "1px solid rgba(255, 255, 255, 0.2)",
             color: "#FFFFFF",
             fontFamily: "var(--font-sans)",
             fontSize: 12,
             fontWeight: 700,
-            whiteSpace: "nowrap",
+            textAlign: "center",
+            lineHeight: 1.3,
             boxShadow: "0 12px 26px rgba(15, 23, 42, 0.35)",
           }}
         >
@@ -1090,7 +1201,7 @@ export function BoardingPassModal({
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {booking.handle}
+                      {safeHandle}
                     </div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
                       {booking.name || "Passenger"}

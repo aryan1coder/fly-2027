@@ -7,17 +7,17 @@ import {
   formatRouteSummary,
   getBookingDestinations,
   getFlightConfig,
+  normalizeHandle,
 } from "../data/seats";
 import type { FlightCode, SeatBooking } from "../types/flight";
 import { SideSeatAvatar } from "./SideSeatAvatar";
 
-/** Sanitize Instagram handle so only safe URL characters remain */
+/** Sanitize Instagram handle so only safe lowercase URL characters remain */
 export function buildInstagramUrl(rawHandle: string): {
   cleanHandle: string;
   url: string;
 } {
-  const clean = rawHandle.replace(/^@/, "").replace(/[^a-zA-Z0-9._]/g, "").slice(0, 30);
-  const safe = clean || "instagram";
+  const safe = normalizeHandle(rawHandle) || "instagram";
   return {
     cleanHandle: `@${safe}`,
     url: `https://instagram.com/${encodeURIComponent(safe)}`,

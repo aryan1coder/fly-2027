@@ -13,8 +13,10 @@ import {
   SEATS_PER_FLIGHT,
   countPassengerSeats,
   ensureCaptainSeats,
+  formatHandle,
   isCaptainSeat,
   makeBookingKey,
+  normalizeHandle,
   normalizeSeatRow,
   toSeatGender,
 } from "./data/seats";
@@ -277,6 +279,8 @@ export function App() {
     const deviceHash = await getOrCreateDeviceHash();
     const primaryDest = payload.destinations[0] ?? "Tokyo";
     const genderCode = toSeatGender(payload.avatar_gender);
+    const normalizedHandle = normalizeHandle(payload.handle);
+    const safeHandle = formatHandle(normalizedHandle);
     const newBooking: SeatBooking = {
       id:
         typeof crypto !== "undefined" && crypto.randomUUID
@@ -284,8 +288,8 @@ export function App() {
           : `local-${Date.now()}`,
       flight_code: activeFlight,
       seat_code: selectedSeat.code.trim().toUpperCase(),
-      name: payload.name,
-      handle: payload.handle,
+      name: normalizeHandle(payload.name) || normalizedHandle || "traveler27",
+      handle: safeHandle,
       gender: genderCode,
       avatar_gender: payload.avatar_gender,
       destination: primaryDest,
